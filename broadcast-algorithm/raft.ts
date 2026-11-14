@@ -35,6 +35,15 @@ abstract class MessageChannel {
     this._listeners.set(i.nodeId, i);
   }
   public abstract publishVoteRequest(message: VoteRequest): void;
+
+  public abstract publishVoteResponse(message: VoteResponse): void;
+  public get size() {
+    return this._listeners.size;
+  }
+
+  public forEachListener(cb: (n: NodeInstance) => void) {
+    this._listeners.forEach(cb);
+  }
 }
 
 // all methods async to simulate network.
@@ -95,10 +104,8 @@ class NodeInstance {
   }
 
   // called by a candidate.
-  public async onVoteRequestReceived(
-    message: VoteRequest,
-  ): Promise<VoteResponse | null> {
-    if (message.nodeId === this.nodeId) return null;
+  public async onVoteRequestReceived(message: VoteRequest) {
+    if (message.nodeId === this.nodeId) return;
 
     // if we are behind, there is already a new on-going term. We cannot
     // realistically become a leader now. Fallback to being a follower
@@ -131,21 +138,49 @@ class NodeInstance {
       message.nodeId,
     ].includes(this.votedFor);
     const ok = logOk && sameTerm && hasNotYetVotedOrVotedForSameNode;
-    return {
+    this.messageChannel.publishVoteResponse({
       granted: ok,
       term: this.currentTerm,
       forNodeId: message.nodeId,
       voterId: this.nodeId,
-    };
+    });
   }
 
-  public onVoteResponseReceived(response: VoteResponse) {
+  public onVoteResponseReceived(response: VoteResponse): void {
     if (response.forNodeId !== this.nodeId) return;
+
+    if (
+      this.currentRole === "candidate" &&
+      this.currentTerm === response.term
+    ) {
+      this.votesReceived.add(response.voterId);
+      const quorum = Math.floor(this.messageChannel.size / 2) + 1;
+      const quorumReached = this.votesReceived.size >= quorum;
+      if (quorumReached) {
+        this.currentRole = "leader";
+        this.currentLeader = this.nodeId;
+        this._cancelElectionTimer();
+        this.messageChannel.forEachListener((n) => {
+          this.sentLength[n.nodeId] = this.logs.length;
+          this.ackedLength[n.nodeId] = 0;
+          this.replicateLog(n.nodeId);
+        });
+      }
+    }
+
+    // whoopsie, we are out of date again!
+    if (response.term > this.currentTerm) {
+      this.currentTerm = response.term;
+      this.currentRole = "follower";
+      this.votedFor = null;
+      this._cancelElectionTimer();
+    }
+  }
+
+  private _cancelElectionTimer() {
     if (this.electionTimeoutId != null) {
       clearTimeout(this.electionTimeoutId);
     }
-
-    // TODO continue
   }
 }
 
@@ -154,10 +189,10 @@ import { test } from "node:test";
 
 test("Temp playground", async () => {
   const messageChannel = new (class extends MessageChannel {
-    publishVoteRequest(message: VoteRequest) {
+    public publishVoteRequest(message: VoteRequest) {
       this._listeners.forEach((l) => l.onVoteRequestReceived(message));
     }
-    publishVoteResponse(message: VoteResponse) {
+    public publishVoteResponse(message: VoteResponse) {
       this._listeners.forEach((l) => l.onVoteResponseReceived(message));
     }
   })();
