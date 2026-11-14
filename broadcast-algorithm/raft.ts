@@ -18,25 +18,31 @@ type VoteRequest = {
   lastTerm: number;
 };
 
+type VoteResponse = {
+  voterId: NodeInstance["nodeId"];
+  term: number;
+  granted: boolean;
+};
+
 const ELECTION_TIMEOUT_MS = 300;
 
 // all methods async to simulate network.
 class NodeInstance {
-  currentTerm = 0;
   nodeId = nodeIdCounter++;
+  cluster: NodeInstance[] = [];
+  electionTimeoutId: NodeJS.Timeout | null = null;
+
+  currentTerm = 0;
   votedFor: NodeInstance["nodeId"] | null = null;
   currentRole: Role = "follower";
   votesReceived = new Set<NodeInstance["nodeId"]>();
   sentLength: Record<NodeInstance["nodeId"], number> = {};
   ackedLength: Record<NodeInstance["nodeId"], number> = {};
   currentLeader: NodeInstance["nodeId"] | null = null;
-  lastTerm = 0;
   logs: Log[] = [];
   commitLength = 0;
-  cluster: NodeInstance[] = [];
-  electionTimeoutId: NodeJS.Timeout | null = null;
 
-  constructor(cluster: NodeInstance[]) {
+  public constructor(cluster: NodeInstance[]) {
     this.cluster = cluster;
   }
 
@@ -55,16 +61,15 @@ class NodeInstance {
     this.currentRole = "candidate";
     this.votedFor = this.nodeId;
     this.votesReceived.add(this.nodeId);
-    // grabs the last term from the log
-    // this is separate from _currentTerm because lastTerm keeps track of last commited log term.
-    // a term might be empty so the two numbers can drift apart.
-    this.lastTerm = this.logs.at(-1)?.term ?? 0;
 
     const message: VoteRequest = {
       nodeId: this.nodeId,
       currentTerm: this.currentTerm,
       logLength: this.logs.length,
-      lastTerm: this.lastTerm,
+      // grabs the last term from the log
+      // this is separate from currentTerm because lastTerm keeps track of last commited log term.
+      // a term might be empty so the two numbers can drift apart.
+      lastTerm: this.logs.at(-1)?.term ?? 0,
     };
 
     const res = await Promise.race([
@@ -97,12 +102,42 @@ class NodeInstance {
   }
 
   // called by a candidate.
-  async onRequestToVote(message: VoteRequest) {
+  public async onRequestToVote(message: VoteRequest): Promise<VoteResponse> {
+    // if we are behind, there is already a new on-going term. We cannot
+    // realistically become a leader now. Fallback to being a follower
     const weAreBehind = message.currentTerm > this.currentTerm;
     if (weAreBehind) {
       this.currentTerm = message.currentTerm;
       this.currentRole = "follower";
       this.votedFor = null;
     }
+
+    // whether it is ok to accept the message.
+    // accept only if the logs of the message sender truly is longer
+    // than this node's logs.
+    //
+    // This prevents a candidate with an outdated log from becoming a leader.
+    // For example, if the network was partitioned and this candidate was operating
+    // in a vacuum, when the network is back, the out-dated candidate, will have fewer logs.
+    //
+    // It cannot be in a term greater than this node since that check is done above.
+    const selfLastTerm = this.logs.at(-1)?.term ?? 0;
+    const logOk =
+      message.lastTerm > selfLastTerm ||
+      (message.lastTerm === selfLastTerm &&
+        message.logLength >= this.logs.length);
+
+    const sameTerm = message.currentTerm === this.currentTerm;
+    const hasNotYetVotedOrVotedForSameNode = [
+      null,
+      undefined,
+      message.nodeId,
+    ].includes(this.votedFor);
+    const ok = logOk && sameTerm && hasNotYetVotedOrVotedForSameNode;
+    return {
+      granted: ok,
+      term: this.currentTerm,
+      voterId: this.nodeId,
+    };
   }
 }
