@@ -20,11 +20,22 @@ type VoteRequest = {
 
 type VoteResponse = {
   voterId: NodeInstance["nodeId"];
+  forNodeId: NodeInstance["nodeId"];
   term: number;
   granted: boolean;
 };
 
 const ELECTION_TIMEOUT_MS = 300;
+
+// Pattern is a bit weird because I wanna control it from the test suite.
+// for example message channel might want to drop some messages.
+abstract class MessageChannel {
+  protected _listeners: Map<NodeInstance["nodeId"], NodeInstance> = new Map();
+  public add(i: NodeInstance) {
+    this._listeners.set(i.nodeId, i);
+  }
+  public abstract publishVoteRequest(message: VoteRequest): void;
+}
 
 // all methods async to simulate network.
 class NodeInstance {
@@ -41,13 +52,15 @@ class NodeInstance {
   currentLeader: NodeInstance["nodeId"] | null = null;
   logs: Log[] = [];
   commitLength = 0;
+  messageChannel: MessageChannel;
 
-  public constructor(cluster: NodeInstance[]) {
-    this.cluster = cluster;
+  public constructor(messageChannel: MessageChannel) {
+    this.messageChannel = messageChannel;
+    this.messageChannel.add(this);
   }
 
   // called when recover from crash or when election times out.
-  async resetState() {
+  async onStateReset() {
     this.currentRole = "follower";
     this.currentLeader = null;
     this.votesReceived = new Set();
@@ -56,7 +69,7 @@ class NodeInstance {
   }
 
   // when leader has failed or when election times out.
-  async nextTerm() {
+  async onNextTerm() {
     this.currentTerm++;
     this.currentRole = "candidate";
     this.votedFor = this.nodeId;
@@ -71,38 +84,22 @@ class NodeInstance {
       // a term might be empty so the two numbers can drift apart.
       lastTerm: this.logs.at(-1)?.term ?? 0,
     };
-
-    const res = await Promise.race([
-      await Promise.all(
-        this.cluster.map((p) => {
-          if (p.nodeId === this.nodeId) return;
-          return p.onRequestToVote(message);
-        }),
-      ),
-      new Promise<"timeout">((resolve) => {
-        this.electionTimeoutId = setTimeout(() => {
-          resolve("timeout");
-          if (this.electionTimeoutId) {
-            clearTimeout(this.electionTimeoutId);
-            this.electionTimeoutId = null;
-          }
-        }, ELECTION_TIMEOUT_MS);
-      }),
-    ]);
-    if (res === "timeout") {
-      this.resetState();
+    this.messageChannel.publishVoteRequest(message);
+    this.electionTimeoutId = setTimeout(() => {
+      this.onStateReset();
       if (this.electionTimeoutId) {
         clearTimeout(this.electionTimeoutId);
         this.electionTimeoutId = null;
       }
-      return;
-    }
-
-    // TODO handle
+    }, ELECTION_TIMEOUT_MS);
   }
 
   // called by a candidate.
-  public async onRequestToVote(message: VoteRequest): Promise<VoteResponse> {
+  public async onVoteRequestReceived(
+    message: VoteRequest,
+  ): Promise<VoteResponse | null> {
+    if (message.nodeId === this.nodeId) return null;
+
     // if we are behind, there is already a new on-going term. We cannot
     // realistically become a leader now. Fallback to being a follower
     const weAreBehind = message.currentTerm > this.currentTerm;
@@ -137,7 +134,34 @@ class NodeInstance {
     return {
       granted: ok,
       term: this.currentTerm,
+      forNodeId: message.nodeId,
       voterId: this.nodeId,
     };
   }
+
+  public onVoteResponseReceived(response: VoteResponse) {
+    if (response.forNodeId !== this.nodeId) return;
+    if (this.electionTimeoutId != null) {
+      clearTimeout(this.electionTimeoutId);
+    }
+
+    // TODO continue
+  }
 }
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+test("Temp playground", async () => {
+  const messageChannel = new (class extends MessageChannel {
+    publishVoteRequest(message: VoteRequest) {
+      this._listeners.forEach((l) => l.onVoteRequestReceived(message));
+    }
+    publishVoteResponse(message: VoteResponse) {
+      this._listeners.forEach((l) => l.onVoteResponseReceived(message));
+    }
+  })();
+  const node1 = new NodeInstance(messageChannel);
+  const node2 = new NodeInstance(messageChannel);
+  assert.equal(true, true);
+});
