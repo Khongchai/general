@@ -151,7 +151,8 @@ class NodeInstance {
 
     if (
       this.currentRole === "candidate" &&
-      this.currentTerm === response.term
+      this.currentTerm === response.term &&
+      response.granted
     ) {
       this.votesReceived.add(response.voterId);
       const quorum = Math.floor(this.messageChannel.size / 2) + 1;
@@ -162,18 +163,50 @@ class NodeInstance {
         this._cancelElectionTimer();
         this.messageChannel.forEachListener((n) => {
           this.sentLength[n.nodeId] = this.logs.length;
+          // no acknowledgement yet, but
           this.ackedLength[n.nodeId] = 0;
           this.replicateLog(n.nodeId);
         });
       }
     }
 
-    // whoopsie, we are out of date again!
+    // whoopsie, we are behind again
     if (response.term > this.currentTerm) {
       this.currentTerm = response.term;
       this.currentRole = "follower";
       this.votedFor = null;
       this._cancelElectionTimer();
+    }
+
+    // response term less than current term. Maybe network delays. We ignore those.
+  }
+
+  /**
+  on request to broadcast msg at node nodeId do
+if currentRole = leader then
+append the record (msg : msg, term : currentTerm) to log
+ackedLength[nodeId ] := log.length
+for each follower ∈ nodes \ {nodeId } do
+ReplicateLog(nodeId , follower )
+end for
+else
+forward the request to currentLeader via a FIFO link
+end if
+end on
+periodically at node nodeId do
+if currentRole = leader then
+for each follower ∈ nodes \ {nodeId } do
+ReplicateLog(nodeId , follower )
+end for
+end if
+end do
+   */
+  public replicateLog(nodeId: number) {}
+
+  public publishMessge() {
+    if (this.currentRole === "leader") {
+    } else {
+      this.messageChannel.sendMessageTo(this.currentLeader);
     }
   }
 
@@ -188,7 +221,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 test("Temp playground", async () => {
-  const messageChannel = new (class extends MessageChannel {
+  const passThroughChannel = new (class extends MessageChannel {
     public publishVoteRequest(message: VoteRequest) {
       this._listeners.forEach((l) => l.onVoteRequestReceived(message));
     }
@@ -196,7 +229,7 @@ test("Temp playground", async () => {
       this._listeners.forEach((l) => l.onVoteResponseReceived(message));
     }
   })();
-  const node1 = new NodeInstance(messageChannel);
-  const node2 = new NodeInstance(messageChannel);
+  const node1 = new NodeInstance(passThroughChannel);
+  const node2 = new NodeInstance(passThroughChannel);
   assert.equal(true, true);
 });
