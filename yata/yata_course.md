@@ -96,7 +96,9 @@ test('index-based ops diverge when applied in different orders', () => {
 
 ### Questions
 
-1. Write a `transform(op, against)` that adjusts an insert's index when a concurrent delete happened at a lower index. How many cases do you need to cover insert/insert, insert/delete, delete/insert and delete/delete? What do you do when two inserts have the same index?
+These are optional thought exercises about OT, the approach Yjs does not use. Episode 2 does not depend on them.
+
+1. `transform(op, against)` rewrites `op` so it still means the same thing after `against` has been applied. For example, `transform(insert(1, 'b'), delete(0))` is `insert(0, 'b')`. Sketch or write one that adjusts an insert's index when a concurrent delete happened at a lower index. How many cases do you need to cover insert/insert, insert/delete, delete/insert and delete/delete? What do you do when two inserts have the same index?
 2. Three peers each make one concurrent edit. How many transforms does each peer run? What if peers are offline for an hour and make 500 edits each?
 
 <details>
