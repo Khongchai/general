@@ -59,38 +59,59 @@ function transform(
   /**
     Incoming op -- we have to find out how to resolve the incoming op.
   */
-  _op: OpWithClock,
+  _incoming: OpWithClock,
   /**
-    Self op -- this has already been applid.
-    Against is applied first.
+    Self op -- this has already been applied
   */
-  _against: OpWithClock,
+  _self: OpWithClock,
 ): OpWithClock {
-  const op: OpWithClock = { ..._op };
-  const against: OpWithClock = { ..._against };
+  const incoming: OpWithClock = { ..._incoming };
+  const self: OpWithClock = { ..._self };
   switch (true) {
-    case op.type === "insert" && against.type === "insert":
-      if (op.index !== against.index) {
+    /**
+    Example from wikipedia
+    p1 is `_incoming`
+    func T(ins(p1, c1, sid1), ins(p2, c2, sid2)):
+    if (p1 < p2)
+      return ins(p1, c1, sid1)
+    else if (p1 = p2 and sid1 < sid2)
+      return ins(p1, c1, sid1)
+    else
+      return ins(p1+1, c1, sid1)
+    */
+    case incoming.type === "insert" && self.type === "insert":
+      // for the two cases below, think of them like this:
+      // given ac
+      // we want to add b and d.
+      // two indexes will be added, 1 and 2
+      // if 2 is applied first, 1 can stay.
+      // if 1 is applied first, position 2 is now c, it has to get bumped to position 3.
+      if (incoming.index < self.index) {
         break;
       }
+      if (self.index < incoming.index) {
+        incoming.index++;
+        break;
+      }
+
       // tie-breaking can use any order as long as they are the same
       // for every single client.
-      if (op.clock > against.clock) {
-        against.index++;
-      } else {
-        op.index++;
+      if (incoming.clock < self.clock) {
+        break;
       }
+
+      incoming.index++;
       break;
-    case op.type === "delete" && against.type === "delete":
+    case incoming.type === "delete" && self.type === "delete":
       throw new Error("not implemented yet.");
-    case op.type === "insert" && against.type === "delete":
-    case op.type === "delete" && against.type === "insert":
+    case incoming.type === "insert" && self.type === "delete":
+    case incoming.type === "delete" && self.type === "insert":
       throw new Error("not implemented yet.");
     default:
       throw new Error("What the fuck are you doing?");
   }
 
-  return against;
+  return self;
 }
 
 test("concurrent insert and delete at lower index where delete apply first should mean insert at lower index", () => {});

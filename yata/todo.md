@@ -1,1 +1,1 @@
-- Make the test pass.
+- Make the ot tests pass.
