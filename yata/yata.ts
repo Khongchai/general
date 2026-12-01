@@ -111,7 +111,7 @@ function transform(
       throw new Error("What the fuck are you doing?");
   }
 
-  return self;
+  return incoming;
 }
 
 test("concurrent insert and delete at lower index where delete apply first should mean insert at lower index", () => {});
@@ -121,8 +121,18 @@ function converges(
   alice: OpWithClock,
   bob: OpWithClock,
 ): [string, string] {
-  const aliceSees = apply(apply(start, alice), transform(bob, alice));
-  const bobSees = apply(apply(start, bob), transform(alice, bob));
+  const aliceSees = (() => {
+    const base = apply(start, alice);
+    const transformed = transform(bob, alice);
+    const out = apply(base, transformed);
+    return out;
+  })();
+  const bobSees = (() => {
+    const base = apply(start, bob);
+    const transformed = transform(alice, bob);
+    const out = apply(base, transformed);
+    return out;
+  })();
   const convergedTo: [string, string] = [aliceSees, bobSees];
   return convergedTo;
 }
