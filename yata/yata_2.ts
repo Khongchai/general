@@ -80,15 +80,16 @@ test("findIndex locates an item by id after other inserts move it", () => {
 Bonus: 
   1. Why not use a random UUID per character instead of (client, clock)?
   Ans: Every node can then answer whether they have already seen some messages
-       from specific clientID. This does not give total ordering like pure lamport timestamp.
+       from specific clientID without having to store every single message liek UUID. You can just compare ID and use its clock. This does not give total ordering like pure lamport timestamp.
        With lamport timestamp, you do max(recieved, local) + 1 then tie break with clientId and you get total ordering, but 
-       yjs clock is just a tuple of (client, clock) per client. Yjs's timestamp does not satisfy the happend-before relationship
-       since its clock only make sense for one client.
+       yjs clock is just a tuple of (client, clock) per client. Yjs's timestamp only satisfy the happened-before relationship 
+       within one client, not across all participants.
   2. What breaks if two peers accidentally use the same client ID?
   Ans: Dataloss: let's say Alice and Bob use the same clientID.
   A third peer receives Alice's 1,0 and bob's 1,0. Bob's arrives later. Peer may choose
-  to drop bob's message and ignores it as duplicate. [permanent divergence] Another peer might 
-  bob's first so now there is a divergence.
+  to drop bob's message and ignores it as duplicate. [permanent divergence] Another peer might receive
+  bob's first so now there is a divergence. Both peers have the same state vector, so sync thinks there's nothing to send, and they never fix it.
+  So next "insert after 1,0" lands after different characters in different peers.
 
 
 */
