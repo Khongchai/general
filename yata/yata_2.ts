@@ -40,8 +40,6 @@ function nextId(doc: Doc): ID {
 }
 
 function localInsert(doc: Doc, index: number, content: string): Item {
-  // for each items,
-  // if at index, push content
   const newItem: Item = {
     content,
     id: nextId(doc),
@@ -77,3 +75,20 @@ test("findIndex locates an item by id after other inserts move it", () => {
   assert.equal(findIndex(doc.items, h.id), 2);
   assert.equal(findIndex(doc.items, { client: 9, clock: 0 }), -1);
 });
+
+/**
+Bonus: 
+  1. Why not use a random UUID per character instead of (client, clock)?
+  Ans: Every node can then answer whether they have already seen some messages
+       from specific clientID. This does not give total ordering like pure lamport timestamp.
+       With lamport timestamp, you do max(recieved, local) + 1 then tie break with clientId and you get total ordering, but 
+       yjs clock is just a tuple of (client, clock) per client. Yjs's timestamp does not satisfy the happend-before relationship
+       since its clock only make sense for one client.
+  2. What breaks if two peers accidentally use the same client ID?
+  Ans: Dataloss: let's say Alice and Bob use the same clientID.
+  A third peer receives Alice's 1,0 and bob's 1,0. Bob's arrives later. Peer may choose
+  to drop bob's message and ignores it as duplicate. [permanent divergence] Another peer might 
+  bob's first so now there is a divergence.
+
+
+*/
