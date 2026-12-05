@@ -10,6 +10,13 @@ function text(doc: Doc): string {
   return joined;
 }
 
+function nextId(doc: Doc): ID {
+  return {
+    client: doc.client,
+    clock: doc.clock++,
+  };
+}
+
 function createDoc(client: number): Doc {
   return {
     client,
@@ -43,14 +50,11 @@ function integrate(list: Item[], item: Item): void {
 }
 
 function localInsert(doc: Doc, index: number, content: string): Item {
-  const itemBefore = doc.items[index - 1] ?? null;
+  const itemBeforeId = doc.items[index - 1]?.id ?? null;
   const newItem: Item = {
     content,
-    id: {
-      client: doc.client,
-      clock: doc.clock++,
-    },
-    origin: itemBefore?.id ?? null,
+    id: nextId(doc),
+    origin: itemBeforeId,
   };
   integrate(doc.items, newItem);
   return newItem;
@@ -94,3 +98,7 @@ test("concurrent inserts at the same spot diverge", () => {
   assert.equal(text(alice), "xba");
   assert.equal(text(bob), "xab");
 });
+
+/**
+Extra questions: 
+*/
