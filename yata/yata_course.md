@@ -281,7 +281,7 @@ The second test asserts the broken behavior on purpose. Episode 4 fixes it.
 ### Questions
 
 1. Two items "conflict" when they share an origin and neither author had seen the other's item. Can two items from the same client ever conflict?
-2. Bob's `!` in the first test has origin `i`. What would go wrong if it arrived at Alice before `i` did? (Episode 7.)
+2. Add a third peer, Carol, who receives ops from Alice and Bob over separate connections. Bob's `!` in the first test has origin `i`. Bob had `i` when he typed `!`, but his message can still reach Carol before Alice's message with `i` does. What does Carol's text become? Notice that `findIndex` returns `-1` both for a `null` origin and for an origin that isn't there. (Episode 7.)
 
 <details>
 <summary>Reference solution</summary>

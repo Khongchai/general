@@ -101,4 +101,10 @@ test("concurrent inserts at the same spot diverge", () => {
 
 /**
 Extra questions: 
+   Q: Two items "conflict" when they share an origin and neither author had seen the other's item. Can two items from the same client ever conflict?
+   A: No they can't. Local edits are sequential so there is only one item next to one thing at any moment. When local item do conflict, it's when the user
+      place their cursor in front c and type b in ac so it becomes abc. In this case, we need local conflict resolution (in later episode).
+
+   Q: Add a third peer, Carol, who receives ops from Alice and Bob over separate connections. Bob's ! in the first test has origin i. Bob had i when he typed !, but his message can still reach Carol before Alice's message with i does. What does Carol's text become? Notice that findIndex returns -1 both for a null origin and for an origin that isn't there.
+   A: In our case, carol would get !hi since an item with missing origin gets placed at the beginning.
 */
