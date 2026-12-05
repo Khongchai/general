@@ -80,10 +80,10 @@ test("findIndex locates an item by id after other inserts move it", () => {
 Bonus: 
   1. Why not use a random UUID per character instead of (client, clock)?
   Ans: Every node can then answer whether they have already seen some messages
-       from specific clientID without having to store every single message liek UUID. You can just compare ID and use its clock. This does not give total ordering like pure lamport timestamp.
+       from specific clientID without having to store every single message like UUID. You can just compare ID and use its clock. This does not give total ordering like pure lamport timestamp.
        With lamport timestamp, you do max(recieved, local) + 1 then tie break with clientId and you get total ordering, but 
        yjs clock is just a tuple of (client, clock) per client. Yjs's timestamp only satisfy the happened-before relationship 
-       within one client, not across all participants.
+       within one client, not across all participants. Yjs author however seems to regard this as a type of lamport timestamp so whatever floats his boat.
   2. What breaks if two peers accidentally use the same client ID?
   Ans: Dataloss: let's say Alice and Bob use the same clientID.
   A third peer receives Alice's 1,0 and bob's 1,0. Bob's arrives later. Peer may choose

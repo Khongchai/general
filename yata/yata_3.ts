@@ -5,6 +5,19 @@ type Doc = { client: number; clock: number; items: Item[] };
 type ID = { client: number; clock: number };
 type Item = { id: ID; origin: ID | null; content: string };
 
+function text(doc: Doc): string {
+  const joined = doc.items.map((x) => x.content).join("");
+  return joined;
+}
+
+function createDoc(client: number): Doc {
+  return {
+    client,
+    clock: 0,
+    items: [],
+  };
+}
+
 function sameId(a: ID | null, b: ID | null): boolean {
   if (a === null || b === null) return a === b;
   return a.client === b.client && a.clock === b.clock;
@@ -18,18 +31,47 @@ function findIndex(items: Item[], id: ID | null): number {
   return foundIndex;
 }
 
-function integrate(list: Item[], item: Item): void;
+/**
+ * Find item's origin and put item right beside it.
+ */
+function integrate(list: Item[], item: Item): void {
+  const originIndex = findIndex(list, item.origin);
+  // we can do + 1 here because we returned -1 for null case instead of
+  // in findIndex.
+  const afterOriginIndex = originIndex + 1;
+  list.splice(afterOriginIndex, 0, item);
+}
 
-function localInsert(doc: Doc, index: number, content: string): Item;
+function localInsert(doc: Doc, index: number, content: string): Item {
+  const itemBefore = doc.items[index - 1] ?? null;
+  const newItem: Item = {
+    content,
+    id: {
+      client: doc.client,
+      clock: doc.clock++,
+    },
+    origin: itemBefore?.id ?? null,
+  };
+  integrate(doc.items, newItem);
+  return newItem;
+}
 
-function receive(doc: Doc, item: Item): void;
+// this represents receive on another instance.
+function receive(doc: Doc, item: Item): void {
+  // {...item} because receive runs on another instance -- a quirk of our test environment.
+  // it's not failing here yet but will fail in the later chapter.
+  integrate(doc.items, { ...item });
+}
 
 test("sequential edits replicate", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
-  receive(bob, localInsert(alice, 0, "h"));
-  receive(bob, localInsert(alice, 1, "i"));
-  receive(alice, localInsert(bob, 2, "!"));
+  const aliceWrites1 = localInsert(alice, 0, "h");
+  receive(bob, aliceWrites1);
+  const aliceWrites2 = localInsert(alice, 1, "i");
+  receive(bob, aliceWrites2);
+  const aliceWrites3 = localInsert(bob, 2, "!");
+  receive(alice, aliceWrites3);
   assert.equal(text(alice), "hi!");
   assert.equal(text(bob), "hi!");
 });
@@ -37,11 +79,18 @@ test("sequential edits replicate", () => {
 test("concurrent inserts at the same spot diverge", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
+  // both alice and bob = x
   receive(bob, localInsert(alice, 0, "x"));
+  // alice = xa
   const a = localInsert(alice, 1, "a");
+  // bob = xb
   const b = localInsert(bob, 1, "b");
+  // alice = xba
   receive(alice, b);
+  // bob = xab
   receive(bob, a);
+  // this diverge happens because both origins point to x so
+  // whichever arrives last wins.
   assert.equal(text(alice), "xba");
   assert.equal(text(bob), "xab");
 });
