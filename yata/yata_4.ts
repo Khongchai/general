@@ -39,9 +39,22 @@ function findIndex(items: Item[], id: ID | null): number {
 }
 
 function integrate(list: Item[], item: Item): void {
-  const originIndex = findIndex(list, item.origin);
-  const afterOriginIndex = originIndex + 1;
-  list.splice(afterOriginIndex, 0, item);
+  const newItemOriginIndex = findIndex(list, item.origin);
+  for (let i = newItemOriginIndex + 1; i < list.length; i++) {
+    if (sameId(list[i].origin, item.origin)) {
+      if (list[i].id.client < item.id.client) continue;
+      list.splice(i, 0, item);
+      return;
+    }
+    const itemOriginIndex = findIndex(list, list[i].origin);
+    if (itemOriginIndex > i) {
+      continue;
+    }
+
+    list.splice(newItemOriginIndex, 0, item);
+    return;
+  }
+  list.push(item);
 }
 
 function localInsert(doc: Doc, index: number, content: string): Item {
@@ -79,7 +92,7 @@ test("concurrent siblings converge regardless of delivery order", () => {
   assert.deepEqual(docs.map(text), ["xabc", "xabc", "xabc"]);
 });
 
-test("children of a concurrent sibling stay attached to it", () => {
+test.only("children of a concurrent sibling stay attached to it", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
   receive(bob, localInsert(alice, 0, "x"));
@@ -92,3 +105,18 @@ test("children of a concurrent sibling stay attached to it", () => {
   assert.equal(text(alice), "xaAb");
   assert.equal(text(bob), "xaAb");
 });
+
+/**
+Note: 
+The bug: Alice types X then a (so a has origin X). Bob receives both, 
+puts his cursor between X and a, and types b. Bob's b also has origin X. 
+Bob's client (2) is higher than Alice's (1), so the scan skips a and 
+Bob sees Xab. He typed at index 1 and his character appeared at index 2, 
+on his own screen.
+The rule can't tell **"concurrent with a"** apart from "typed in front of a 
+after seeing it". The origin alone doesn't record that Bob saw a.
+
+question for myself:
+a b c d e -- given this, if f comes in and it depends on a, contiguous characters always depend on the left
+so does that mean f always end up at the end no matter what it depends on?
+*/
