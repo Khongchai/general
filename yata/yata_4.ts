@@ -38,23 +38,43 @@ function findIndex(items: Item[], id: ID | null): number {
   return foundIndex;
 }
 
+// your solution -- corrected
+// the problem was confusion between item's position (position to insert the item at)
+// and the item's left (its dependecy).
+// function integrate(list: Item[], item: Item): void {
+//   const left = findIndex(list, item.origin);
+//   for (let i = left + 1; i < list.length; i++) {
+//     if (sameId(list[i].origin, item.origin)) {
+//       if (list[i].id.client < item.id.client) continue;
+//       list.splice(i, 0, item);
+//       return;
+//     }
+//     const itemOriginIndex = findIndex(list, list[i].origin);
+//     if (itemOriginIndex > left) {
+//       continue;
+//     }
+
+//     list.splice(i, 0, item);
+//     return;
+//   }
+//   list.push(item);
+// }
+
+// claude's solution
 function integrate(list: Item[], item: Item): void {
-  const newItemOriginIndex = findIndex(list, item.origin);
-  for (let i = newItemOriginIndex + 1; i < list.length; i++) {
-    if (sameId(list[i].origin, item.origin)) {
-      if (list[i].id.client < item.id.client) continue;
-      list.splice(i, 0, item);
-      return;
-    }
-    const itemOriginIndex = findIndex(list, list[i].origin);
-    if (itemOriginIndex > i) {
+  const left = findIndex(list, item.origin);
+  let i = left + 1;
+  for (; i < list.length; i++) {
+    const other = list[i];
+    const otherLeft = findIndex(list, other.origin);
+    if (otherLeft === left && other.id.client < item.id.client) {
+      continue;
+    } else if (otherLeft > left) {
       continue;
     }
-
-    list.splice(newItemOriginIndex, 0, item);
-    return;
+    break;
   }
-  list.push(item);
+  list.splice(i, 0, item);
 }
 
 function localInsert(doc: Doc, index: number, content: string): Item {
@@ -92,7 +112,7 @@ test("concurrent siblings converge regardless of delivery order", () => {
   assert.deepEqual(docs.map(text), ["xabc", "xabc", "xabc"]);
 });
 
-test.only("children of a concurrent sibling stay attached to it", () => {
+test("children of a concurrent sibling stay attached to it", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
   receive(bob, localInsert(alice, 0, "x"));
@@ -105,6 +125,19 @@ test.only("children of a concurrent sibling stay attached to it", () => {
   assert.equal(text(alice), "xaAb");
   assert.equal(text(bob), "xaAb");
 });
+
+test.todo(
+  "a local insert lands where the user typed it",
+  { todo: "fixed in episode 5" },
+  () => {
+    const alice = createDoc(1);
+    const bob = createDoc(2);
+    receive(bob, localInsert(alice, 0, "X"));
+    receive(bob, localInsert(alice, 1, "a"));
+    localInsert(bob, 1, "b");
+    assert.equal(text(bob), "Xba");
+  },
+);
 
 /**
 Note: 
