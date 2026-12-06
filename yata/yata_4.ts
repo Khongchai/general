@@ -70,6 +70,9 @@ function integrate(list: Item[], item: Item): void {
     if (otherLeft === left && other.id.client < item.id.client) {
       continue;
     } else if (otherLeft > left) {
+      // in the second test, without this branch, xaAb would become xabA since
+      // the conflict resolution would have relied only on clientID and alice's clientID is less than
+      // bob's
       continue;
     }
     break;
@@ -126,7 +129,17 @@ test("children of a concurrent sibling stay attached to it", () => {
   assert.equal(text(bob), "xaAb");
 });
 
-test.todo(
+/**
+The bug: Alice types X then a (so a has origin X). Bob receives both, 
+puts his cursor between X and a, and types b. Bob's b also has origin X. 
+Bob's client (2) is higher than Alice's (1), so the scan skips a and 
+Bob sees Xab. He typed at index 1 and his character appeared at index 2, 
+on his own screen.
+The rule can't tell **"concurrent with a"** apart from "typed in front of a 
+after seeing it". The origin alone doesn't record that Bob saw a.
+*/
+
+test(
   "a local insert lands where the user typed it",
   { todo: "fixed in episode 5" },
   () => {
@@ -138,18 +151,3 @@ test.todo(
     assert.equal(text(bob), "Xba");
   },
 );
-
-/**
-Note: 
-The bug: Alice types X then a (so a has origin X). Bob receives both, 
-puts his cursor between X and a, and types b. Bob's b also has origin X. 
-Bob's client (2) is higher than Alice's (1), so the scan skips a and 
-Bob sees Xab. He typed at index 1 and his character appeared at index 2, 
-on his own screen.
-The rule can't tell **"concurrent with a"** apart from "typed in front of a 
-after seeing it". The origin alone doesn't record that Bob saw a.
-
-question for myself:
-a b c d e -- given this, if f comes in and it depends on a, contiguous characters always depend on the left
-so does that mean f always end up at the end no matter what it depends on?
-*/
