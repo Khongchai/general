@@ -391,7 +391,7 @@ The third test is marked `todo`: it fails, Node reports it as a todo, and the ru
 ### Questions
 
 1. RGA, another text CRDT, fixes this bug by giving each item a Lamport timestamp and sorting siblings newest-first. Why does "newest first" fix the `Xba` case?
-2. In the `Xba` case, what other piece of information did Bob have at the moment he typed that Alice's `a` didn't record?
+2. In the `Xba` case, Bob's `b` records only its origin `X`. What else did Bob know about his cursor position when he typed `b` that the item doesn't record?
 
 <details>
 <summary>Reference solution</summary>

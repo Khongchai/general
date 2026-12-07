@@ -151,3 +151,14 @@ test(
     assert.equal(text(bob), "Xba");
   },
 );
+
+/**
+Questions
+RGA, another text CRDT, fixes this bug by giving each item a Lamport timestamp and sorting siblings newest-first. Why does "newest first" fix the Xba case?
+In the Xba case, what other piece of information did Bob have at the moment he typed that Alice's a didn't record?
+
+I wanna try to answer these two questions.
+
+Second questions' answer: information alice didn't have is that bob has already seen alice's A
+First question's answer: a lamport timestmap would have helped naswer. THe logical clock from bob would be greater than alice's changes.
+*/
