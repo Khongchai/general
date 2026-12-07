@@ -434,7 +434,7 @@ That fixes `Xba` immediately: Bob's `b` has origin `X` and right origin `a`. The
 
 #### The three rules from the paper
 
-The YATA paper (Nicolaescu, Jahns, Derntl, Klamma, GROUP 2016) defines the order of conflicting items with three rules. Draw a line from every item to its origin:
+The YATA paper (Nicolaescu, Jahns, Derntl, Klamma, GROUP 2016) defines the order of conflicting items with three rules. Draw a line from every item to its origin. In this example `I`'s origin is `P` and `R`'s origin is `Q`. The two lines cross, so this order is wrong:
 
 ```
  origin lines:      ┌───────┐

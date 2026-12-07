@@ -3,7 +3,12 @@ import test from "node:test";
 
 type Doc = { client: number; clock: number; items: Item[] };
 type ID = { client: number; clock: number };
-type Item = { id: ID; origin: ID | null; content: string };
+type Item = {
+  id: ID;
+  origin: ID | null;
+  rightOrigin: ID | null;
+  content: string;
+};
 
 function text(doc: Doc): string {
   const joined = doc.items.map((x) => x.content).join("");
@@ -38,54 +43,51 @@ function findIndex(items: Item[], id: ID | null): number {
   return foundIndex;
 }
 
-// your solution -- corrected
-// the problem was confusion between item's position (position to insert the item at)
-// and the item's left (its dependecy).
-// function integrate(list: Item[], item: Item): void {
-//   const left = findIndex(list, item.origin);
-//   for (let i = left + 1; i < list.length; i++) {
-//     if (sameId(list[i].origin, item.origin)) {
-//       if (list[i].id.client < item.id.client) continue;
-//       list.splice(i, 0, item);
-//       return;
-//     }
-//     const itemOriginIndex = findIndex(list, list[i].origin);
-//     if (itemOriginIndex > left) {
-//       continue;
-//     }
-
-//     list.splice(i, 0, item);
-//     return;
-//   }
-//   list.push(item);
-// }
-
-// claude's solution
 function integrate(list: Item[], item: Item): void {
   const left = findIndex(list, item.origin);
-  let i = left + 1;
-  for (; i < list.length; i++) {
+  const right = findIndex(list, item.rightOrigin);
+  // the candidate's position
+  let dest = left + 1;
+  // notice we now walk from left + 1 to right + 1 (never overlapping either).
+  for (let i = dest; i < right - 1; i++) {
     const other = list[i];
     const otherLeft = findIndex(list, other.origin);
+    if (otherLeft < left) {
+      // Other left less than left is an invalid state.
+      // we should stop scanning since we expect everything we scan here to have
+      // the origin be at least `left`
+      return;
+    }
+
+    // we scan from the left, so this keeps going until other.id.client < item.id.client stops being true.
     if (otherLeft === left && other.id.client < item.id.client) {
-      continue;
-    } else if (otherLeft > left) {
-      // in the second test, without this branch, xaAb would become xabA since
-      // the conflict resolution would have relied only on clientID and alice's clientID is less than
-      // bob's
+      dest = i + 1;
+    } else if (otherLeft === left) {
+      if (sameId(other.rightOrigin, item.rightOrigin)) {
+        break;
+      }
       continue;
     }
-    break;
+    // I don't get this...
+    else if (left < otherLeft && otherLeft < dest) {
+      dest = i + 1;
+    } else {
+      // otherLeft >= dest
+      continue;
+    }
   }
-  list.splice(i, 0, item);
+
+  list.splice(dest, 0, item);
 }
 
 function localInsert(doc: Doc, index: number, content: string): Item {
   const itemBeforeId = doc.items[index - 1]?.id ?? null;
+  const itemAfterId = doc.items[index + 1]?.id ?? null;
   const newItem: Item = {
     content,
     id: nextId(doc),
     origin: itemBeforeId,
+    rightOrigin: itemAfterId,
   };
   integrate(doc.items, newItem);
   return newItem;
@@ -97,68 +99,90 @@ function receive(doc: Doc, item: Item): void {
   // it's not failing here yet but will fail in the later chapter.
   integrate(doc.items, { ...item });
 }
+function permutations<T>(values: T[]): T[][] {
+  if (values.length <= 1) return [values];
+  return values.flatMap((value, i) =>
+    permutations([...values.slice(0, i), ...values.slice(i + 1)]).map(
+      (rest) => [value, ...rest],
+    ),
+  );
+}
 
-test("concurrent siblings converge regardless of delivery order", () => {
+test("a local insert lands where the user typed it", () => {
+  const alice = createDoc(1);
+  const bob = createDoc(2);
+  receive(bob, localInsert(alice, 0, "X"));
+  receive(bob, localInsert(alice, 1, "a"));
+  localInsert(bob, 1, "b");
+  assert.equal(text(bob), "Xba");
+});
+
+test("concurrent siblings converge for every delivery order", () => {
   const docs = [createDoc(1), createDoc(2), createDoc(3)];
   const x = localInsert(docs[0], 0, "x");
   receive(docs[1], x);
   receive(docs[2], x);
-  const a = localInsert(docs[0], 1, "a");
-  const b = localInsert(docs[1], 1, "b");
-  const c = localInsert(docs[2], 1, "c");
-  receive(docs[0], c);
-  receive(docs[0], b);
-  receive(docs[1], a);
-  receive(docs[1], c);
-  receive(docs[2], b);
-  receive(docs[2], a);
-  assert.deepEqual(docs.map(text), ["xabc", "xabc", "xabc"]);
+  const concurrent = [
+    localInsert(docs[0], 1, "a"),
+    localInsert(docs[1], 1, "b"),
+    localInsert(docs[2], 1, "c"),
+  ];
+  const results = new Set<string>();
+  for (const order of permutations(concurrent)) {
+    const fresh = createDoc(99);
+    receive(fresh, x);
+    for (const item of order) receive(fresh, item);
+    results.add(text(fresh));
+  }
+  assert.deepEqual([...results], ["xabc"]);
 });
 
-test("children of a concurrent sibling stay attached to it", () => {
+test("concurrent runs of typing do not interleave", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
-  receive(bob, localInsert(alice, 0, "x"));
-  const a1 = localInsert(alice, 1, "a");
-  const a2 = localInsert(alice, 2, "A");
-  const b1 = localInsert(bob, 1, "b");
-  receive(alice, b1);
-  receive(bob, a1);
-  receive(bob, a2);
-  assert.equal(text(alice), "xaAb");
-  assert.equal(text(bob), "xaAb");
+  const fromAlice = [localInsert(alice, 0, "a"), localInsert(alice, 1, "b")];
+  const fromBob = [localInsert(bob, 0, "c"), localInsert(bob, 1, "d")];
+  for (const item of fromBob) receive(alice, item);
+  for (const item of fromAlice) receive(bob, item);
+  assert.equal(text(alice), text(bob));
+  // either is ok, depdnding on the clientId tie-breaking
+  // for this course, it's always abcd, but I think claude
+  // added it like this so it's clear why.
+  assert.ok(["abcd", "cdab"].includes(text(alice)));
 });
 
-/**
-The bug: Alice types X then a (so a has origin X). Bob receives both, 
-puts his cursor between X and a, and types b. Bob's b also has origin X. 
-Bob's client (2) is higher than Alice's (1), so the scan skips a and 
-Bob sees Xab. He typed at index 1 and his character appeared at index 2, 
-on his own screen.
-The rule can't tell **"concurrent with a"** apart from "typed in front of a 
-after seeing it". The origin alone doesn't record that Bob saw a.
-*/
-
-test(
-  "a local insert lands where the user typed it",
-  { todo: "fixed in episode 5" },
-  () => {
-    const alice = createDoc(1);
-    const bob = createDoc(2);
-    receive(bob, localInsert(alice, 0, "X"));
-    receive(bob, localInsert(alice, 1, "a"));
-    localInsert(bob, 1, "b");
-    assert.equal(text(bob), "Xba");
-  },
-);
-
-/**
-Questions
-RGA, another text CRDT, fixes this bug by giving each item a Lamport timestamp and sorting siblings newest-first. Why does "newest first" fix the Xba case?
-In the Xba case, what other piece of information did Bob have at the moment he typed that Alice's a didn't record?
-
-I wanna try to answer these two questions.
-
-Second questions' answer: information alice didn't have is that bob has already seen alice's A
-First question's answer: a lamport timestmap would have helped naswer. THe logical clock from bob would be greater than alice's changes.
-*/
+test("nested concurrent inserts converge for every delivery order", () => {
+  const alice = createDoc(1);
+  const bob = createDoc(2);
+  const carol = createDoc(3);
+  const x = localInsert(alice, 0, "x");
+  const y = localInsert(alice, 1, "y");
+  for (const doc of [bob, carol]) {
+    receive(doc, x);
+    receive(doc, y);
+  }
+  const a1 = localInsert(alice, 1, "1");
+  const a2 = localInsert(alice, 2, "2");
+  const b1 = localInsert(bob, 1, "3");
+  const c1 = localInsert(carol, 1, "4");
+  receive(carol, b1);
+  const c2 = localInsert(carol, 2, "5");
+  const ops = [a1, a2, b1, c1, c2];
+  const results = new Set<string>();
+  for (const order of permutations(ops)) {
+    const fresh = createDoc(99);
+    receive(fresh, x);
+    receive(fresh, y);
+    const queue = [...order];
+    while (queue.length > 0) {
+      const index = queue.findIndex((item) =>
+        [item.origin, item.rightOrigin].every(
+          (id) => id === null || findIndex(fresh.items, id) !== -1,
+        ),
+      );
+      receive(fresh, queue.splice(index, 1)[0]);
+    }
+    results.add(text(fresh));
+  }
+  assert.equal(results.size, 1);
+});
