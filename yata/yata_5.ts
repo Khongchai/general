@@ -68,7 +68,8 @@ function integrate(list: Item[], item: Item): void {
       }
       continue;
     }
-    // I don't get this...
+    // this means dest ends up in the space between
+    // other and otherLeft, try drawing out in a diagram, it's quite clear
     else if (left < otherLeft && otherLeft < dest) {
       dest = i + 1;
     } else {
