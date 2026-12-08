@@ -45,11 +45,14 @@ function findIndex(items: Item[], id: ID | null): number {
 
 function integrate(list: Item[], item: Item): void {
   const left = findIndex(list, item.origin);
-  const right = findIndex(list, item.rightOrigin);
+  const right = (() => {
+    const out = findIndex(list, item.rightOrigin);
+    return out === -1 ? list.length : out;
+  })();
   // the candidate's position
   let dest = left + 1;
-  // notice we now walk from left + 1 to right + 1 (never overlapping either).
-  for (let i = dest; i < right - 1; i++) {
+  // notice we now walk from left + 1 to right - 1 (never overlapping either).
+  for (let i = dest; i < right; i++) {
     const other = list[i];
     const otherLeft = findIndex(list, other.origin);
     if (otherLeft < left) {
@@ -128,8 +131,10 @@ test("concurrent siblings converge for every delivery order", () => {
     localInsert(docs[1], 1, "b"),
     localInsert(docs[2], 1, "c"),
   ];
+
   const results = new Set<string>();
-  for (const order of permutations(concurrent)) {
+  const perm = permutations(concurrent);
+  for (const order of perm) {
     const fresh = createDoc(99);
     receive(fresh, x);
     for (const item of order) receive(fresh, item);
