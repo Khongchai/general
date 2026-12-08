@@ -579,7 +579,7 @@ The last test delivers 120 orderings, always picking the next item whose origins
 
 ### Questions
 
-1. "Interleaving" is when two people type words concurrently at the same spot and the result mixes their letters (`acbd`). Why does the scan keep `ab` together in the third test? Which row of the table moves `b` past nothing and keeps it next to `a`?
+1. "Interleaving" is when two people type words concurrently at the same spot and the result mixes their letters (`acbd`). Why does the scan keep `ab` together in the third test? When Alice integrates `c`, which row of the table moves `c` past `b`? When Bob integrates `b`, which row stops it before `c`?
 2. Why is it safe to only look between `origin` and `rightOrigin`? Could an item the author had already seen ever be in that gap?
 3. Is the tie-break direction important? What happens if every peer uses "higher client goes left" instead? (Episode 9 lets you test it.)
 

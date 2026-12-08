@@ -6,6 +6,10 @@ type ID = { client: number; clock: number };
 type Item = {
   id: ID;
   origin: ID | null;
+  /**
+  Key idea: 
+    Everything the author had seen was at or left of origin, or at or right of rightOrigin. Nothing they had seen was between them.
+   */
   rightOrigin: ID | null;
   content: string;
 };
@@ -71,9 +75,6 @@ function integrate(list: Item[], item: Item): void {
       // this means dest ends up in the space between
       // other and otherLeft, try drawing out in a diagram, it's quite clear
       dest = i + 1;
-    } else {
-      // otherLeft >= dest
-      continue;
     }
   }
 
