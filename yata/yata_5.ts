@@ -6,10 +6,6 @@ type ID = { client: number; clock: number };
 type Item = {
   id: ID;
   origin: ID | null;
-  /**
-  Key idea: 
-    Everything the author had seen was at or left of origin, or at or right of rightOrigin. Nothing they had seen was between them.
-   */
   rightOrigin: ID | null;
   content: string;
 };
@@ -195,3 +191,11 @@ test("nested concurrent inserts converge for every delivery order", () => {
   }
   assert.equal(results.size, 1);
 });
+
+/**
+  Key idea: 
+    Everything the author had seen was at or left of origin, or at or right of rightOrigin. Nothing they had seen was between them.
+
+    So anything a receiving peer has between origin and right origin must therefore be concurrent.
+    This is the key idea that differentiate yjs's approach of using left and right origin for concurrency resolution that's different from lamport timestamp.
+   */
