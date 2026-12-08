@@ -56,24 +56,20 @@ function integrate(list: Item[], item: Item): void {
     const other = list[i];
     const otherLeft = findIndex(list, other.origin);
     if (otherLeft < left) {
-      // Other left less than left is an invalid state.
-      // we should stop scanning since we expect everything we scan here to have
-      // the origin be at least `left`
-      return;
+      break;
     }
 
     // we scan from the left, so this keeps going until other.id.client < item.id.client stops being true.
     if (otherLeft === left && other.id.client < item.id.client) {
       dest = i + 1;
-    } else if (otherLeft === left) {
-      if (sameId(other.rightOrigin, item.rightOrigin)) {
-        break;
-      }
-      continue;
-    }
-    // this means dest ends up in the space between
-    // other and otherLeft, try drawing out in a diagram, it's quite clear
-    else if (left < otherLeft && otherLeft < dest) {
+    } else if (
+      otherLeft === left &&
+      sameId(other.rightOrigin, item.rightOrigin)
+    ) {
+      break;
+    } else if (left < otherLeft && otherLeft < dest) {
+      // this means dest ends up in the space between
+      // other and otherLeft, try drawing out in a diagram, it's quite clear
       dest = i + 1;
     } else {
       // otherLeft >= dest
@@ -86,7 +82,7 @@ function integrate(list: Item[], item: Item): void {
 
 function localInsert(doc: Doc, index: number, content: string): Item {
   const itemBeforeId = doc.items[index - 1]?.id ?? null;
-  const itemAfterId = doc.items[index + 1]?.id ?? null;
+  const itemAfterId = doc.items[index]?.id ?? null;
   const newItem: Item = {
     content,
     id: nextId(doc),
@@ -148,9 +144,15 @@ test("concurrent runs of typing do not interleave", () => {
   const bob = createDoc(2);
   const fromAlice = [localInsert(alice, 0, "a"), localInsert(alice, 1, "b")];
   const fromBob = [localInsert(bob, 0, "c"), localInsert(bob, 1, "d")];
-  for (const item of fromBob) receive(alice, item);
-  for (const item of fromAlice) receive(bob, item);
-  assert.equal(text(alice), text(bob));
+  for (const item of fromBob) {
+    receive(alice, item);
+  }
+  for (const item of fromAlice) {
+    receive(bob, item);
+  }
+  const aliceText = text(alice);
+  const bobText = text(bob);
+  assert.equal(aliceText, bobText);
   // either is ok, depdnding on the clientId tie-breaking
   // for this course, it's always abcd, but I think claude
   // added it like this so it's clear why.
