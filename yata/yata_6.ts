@@ -44,7 +44,7 @@ function findIndex(items: Item[], id: ID | null): number {
 
 function insertPosition(items: Item[], index: number): number {
   const visibleItem = visibleItemAt(items, index);
-  if (!visibleItem) return index;
+  if (!visibleItem) return items.length;
   const insertAt = findIndex(items, visibleItem.id);
   if (!insertAt) {
     throw new Error(
