@@ -42,7 +42,17 @@ function findIndex(items: Item[], id: ID | null): number {
   return foundIndex;
 }
 
-function insertPosition(items: Item[], index: number): number {}
+function insertPosition(items: Item[], index: number): number {
+  const visibleItem = visibleItemAt(items, index);
+  if (!visibleItem) return index;
+  const insertAt = findIndex(items, visibleItem.id);
+  if (!insertAt) {
+    throw new Error(
+      "Invalid state, can't find position of item we were just told exist.",
+    );
+  }
+  return insertAt - 1;
+}
 
 function visibleItemAt(items: Item[], index: number): Item {
   const filtered = items.filter((x) => !x.deleted);
@@ -51,18 +61,17 @@ function visibleItemAt(items: Item[], index: number): Item {
 }
 
 function localInsert(doc: Doc, index: number, content: string): Op {
-  const visible = visibleItemAt(doc.items, index);
-  const visibleRealIndex = findIndex(doc.items, visible.id);
-  const before = doc.items[visibleRealIndex - 1] ?? null;
-  const after = doc.items[visibleRealIndex + 1] ?? null;
+  const insertAt = insertPosition(doc.items, index);
+  const origin = doc.items[insertAt - 1]?.id ?? null;
+  const rightOrigin = doc.items[insertAt + 1]?.id ?? null;
   const newItem = {
     content,
     deleted: false,
     id: nextId(doc),
-    origin: before.id,
-    rightOrigin: after.id,
+    origin,
+    rightOrigin,
   };
-  doc.items.splice(index, 0, newItem);
+  doc.items.splice(insertAt, 0, newItem);
   return {
     item: newItem,
     type: "insert",
@@ -80,7 +89,53 @@ function localDelete(doc: Doc, index: number): Op {
   };
 }
 
-function receive(doc: Doc, op: Op): void {}
+function integrate(list: Item[], item: Item): void {
+  const left = findIndex(list, item.origin);
+  const right = (() => {
+    const out = findIndex(list, item.rightOrigin);
+    return out === -1 ? list.length : out;
+  })();
+  // the candidate's position
+  let dest = left + 1;
+  // notice we now walk from left + 1 to right - 1 (never overlapping either).
+  for (let i = dest; i < right; i++) {
+    const other = list[i];
+    const otherLeft = findIndex(list, other.origin);
+    if (otherLeft < left) {
+      break;
+    }
+
+    // we scan from the left, so this keeps going until other.id.client < item.id.client stops being true.
+    if (otherLeft === left && other.id.client < item.id.client) {
+      dest = i + 1;
+    } else if (
+      otherLeft === left &&
+      sameId(other.rightOrigin, item.rightOrigin)
+    ) {
+      break;
+    } else if (left < otherLeft && otherLeft < dest) {
+      // this means dest ends up in the space between
+      // other and otherLeft, try drawing out in a diagram, it's quite clear
+      dest = i + 1;
+    }
+  }
+
+  list.splice(dest, 0, item);
+}
+
+function receive(doc: Doc, op: Op): void {
+  // receive can use the position in op directly since Item uses real position in the document,
+  // not the visible index.
+  if (op.type === "insert") {
+    integrate(doc.items, { ...op.item });
+  } else if (op.type === "delete") {
+    const pos = findIndex(doc.items, op.id);
+    const toDelete = doc.items[pos];
+    if (toDelete) {
+      toDelete.deleted = true;
+    }
+  }
+}
 
 function text(doc: Doc): string {
   const out = doc.items

@@ -105,6 +105,22 @@ function permutations<T>(values: T[]): T[][] {
   );
 }
 
+test("Contiguous insertions", () => {
+  const alice = createDoc(1);
+  const bob = createDoc(2);
+  [
+    localInsert(alice, 0, "a"),
+    localInsert(alice, 1, "b"),
+    localInsert(alice, 2, "c"),
+  ].forEach((x) => receive(bob, x));
+
+  const X = localInsert(bob, 2, "X");
+  receive(alice, X);
+
+  assert.equal(text(alice), "abXc");
+  assert.equal(text(bob), "abXc");
+});
+
 test("a local insert lands where the user typed it", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
