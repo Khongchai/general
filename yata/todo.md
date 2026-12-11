@@ -1,7 +1,3 @@
-
-- continue from here
-
-```
-    // I don't get this...
-    else if (left < otherLeft && otherLeft < dest) {
-```
+Progress
+    problem set from ep6 done
+    question from ep5 done
