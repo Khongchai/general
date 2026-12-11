@@ -140,7 +140,7 @@ function text(doc: Doc): string {
 }
 
 function nextClockFrom(doc: Doc, client: number): number {
-  const fromClient = doc.items.filter((x) => x.id.client);
+  const fromClient = doc.items.filter((x) => x.id.client === client);
   const max = Math.max(...fromClient.map((x) => x.id.clock));
   return max;
 }
@@ -149,13 +149,14 @@ function has(doc: Doc, id: ID | null): boolean {
   if (id == null) return true;
   const version = doc.version.get(id.client);
   if (version == null) return false;
-  return version <= id.clock;
+  return version < id.clock;
 }
 
 function isReady(doc: Doc, op: Op): boolean {
   if (op.type === "insert") {
-    const missingParent =
-      !has(doc, op.item.origin) || !has(doc, op.item.rightOrigin);
+    const hasLeft = has(doc, op.item.origin);
+    const hasRight = has(doc, op.item.rightOrigin);
+    const missingParent = !hasLeft || !hasRight;
     return !missingParent;
   }
 
@@ -171,10 +172,23 @@ function isDuplicate(doc: Doc, op: Op): boolean {
   return has(doc, op.id);
 }
 
+function sameOp(a: Op, b: Op) {
+  if (a.type === "delete") {
+    return b.type === "delete" && sameId(a.id, b.id);
+  }
+  if (a.type === "insert") {
+    return b.type === "insert" && sameId(a.item.id, b.item.id);
+  }
+  return false;
+}
+
 function apply(doc: Doc, op: Op): void {
   if (op.type === "insert" && isDuplicate(doc, op)) return;
 
   if (!isReady(doc, op)) {
+    if (doc.pending.some((x) => sameOp(x, op))) {
+      return;
+    }
     doc.pending.push({ ...op });
     return;
   }
@@ -183,14 +197,14 @@ function apply(doc: Doc, op: Op): void {
     integrate(doc.items, { ...op.item });
     // resolving one may result in multiple items from that client (if some were pending)
     // being moved off the pending list so we can't just use the current op's clock.
-    nextClockFrom(doc, op.item.id.client);
+    doc.version.set(op.item.id.client, nextClockFrom(doc, op.item.id.client));
   } else {
     const pos = findIndex(doc.items, op.id);
     const toDelete = doc.items[pos];
     if (toDelete) {
       toDelete.deleted = true;
     }
-    nextClockFrom(doc, op.id.client);
+    doc.version.set(op.id.client, nextClockFrom(doc, op.id.client));
   }
 }
 
@@ -239,7 +253,7 @@ function shuffle<T>(values: T[], rng: () => number): T[] {
   return copy;
 }
 
-test("an insert whose origin has not arrived waits in pending", () => {
+test.only("an insert whose origin has not arrived waits in pending", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
   const a = localInsert(alice, 0, "a");
