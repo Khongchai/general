@@ -42,6 +42,10 @@ function findIndex(items: Item[], id: ID | null): number {
   return foundIndex;
 }
 
+/**
+Original solution, correct but weird
+
+```ts
 function insertPosition(items: Item[], index: number): number {
   const visibleItem = visibleItemAt(items, index);
   if (!visibleItem) return items.length;
@@ -52,6 +56,18 @@ function insertPosition(items: Item[], index: number): number {
     );
   }
   return insertAt - 1;
+```
+}
+
+ */
+function insertPosition(items: Item[], index: number): number {
+  if (index === 0) return 0;
+  let visible = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].deleted) visible++;
+    if (visible === index) return i + 1;
+  }
+  throw new Error(`index ${index} is past the end`);
 }
 
 function visibleItemAt(items: Item[], index: number): Item {
@@ -63,7 +79,7 @@ function visibleItemAt(items: Item[], index: number): Item {
 function localInsert(doc: Doc, index: number, content: string): Op {
   const insertAt = insertPosition(doc.items, index);
   const origin = doc.items[insertAt - 1]?.id ?? null;
-  const rightOrigin = doc.items[insertAt + 1]?.id ?? null;
+  const rightOrigin = doc.items[insertAt]?.id ?? null;
   const newItem = {
     content,
     deleted: false,
