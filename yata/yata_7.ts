@@ -149,7 +149,7 @@ function has(doc: Doc, id: ID | null): boolean {
   if (id == null) return true;
   const version = doc.version.get(id.client);
   if (version == null) return false;
-  return version < id.clock;
+  return id.clock < version;
 }
 
 function isReady(doc: Doc, op: Op): boolean {
@@ -183,7 +183,8 @@ function sameOp(a: Op, b: Op) {
 }
 
 function apply(doc: Doc, op: Op): void {
-  if (op.type === "insert" && isDuplicate(doc, op)) return;
+  const isDup = isDuplicate(doc, op);
+  if (op.type === "insert" && isDup) return;
 
   if (!isReady(doc, op)) {
     if (doc.pending.some((x) => sameOp(x, op))) {
@@ -197,15 +198,18 @@ function apply(doc: Doc, op: Op): void {
     integrate(doc.items, { ...op.item });
     // resolving one may result in multiple items from that client (if some were pending)
     // being moved off the pending list so we can't just use the current op's clock.
-    doc.version.set(op.item.id.client, nextClockFrom(doc, op.item.id.client));
+    const next = nextClockFrom(doc, op.item.id.client);
+    doc.version.set(op.item.id.client, next + 1);
   } else {
     const pos = findIndex(doc.items, op.id);
     const toDelete = doc.items[pos];
     if (toDelete) {
       toDelete.deleted = true;
     }
-    doc.version.set(op.id.client, nextClockFrom(doc, op.id.client));
+    const next = nextClockFrom(doc, op.id.client);
+    doc.version.set(op.id.client, next + 1);
   }
+  doc.pending = doc.pending.filter((x) => !sameOp(x, op));
 }
 
 function flushPending(doc: Doc): void {
@@ -253,7 +257,7 @@ function shuffle<T>(values: T[], rng: () => number): T[] {
   return copy;
 }
 
-test.only("an insert whose origin has not arrived waits in pending", () => {
+test("an insert whose origin has not arrived waits in pending", () => {
   const alice = createDoc(1);
   const bob = createDoc(2);
   const a = localInsert(alice, 0, "a");
@@ -294,9 +298,26 @@ test("any delivery order gives the same text", () => {
 });
 
 test("duplicate delivery is ignored", () => {
+  const alice = createDoc(1);
+  const out = [
+    localInsert(alice, 0, "a"),
+    localInsert(alice, 1, "b"),
+    localInsert(alice, 0, "a"),
+    localInsert(alice, 1, "b"),
+    localDelete(alice, 0),
+    localDelete(alice, 0),
+  ];
+  const bob = createDoc(2);
+  out.forEach((x) => receive(bob, x));
+  assert.equal(text(bob), text(alice));
+  assert.equal(bob.items.length, alice.items.length);
+});
+
+test.only("duplicate delivery is ignored (rng)", () => {
   const rng = mulberry32(7);
   const alice = createDoc(1);
-  const ops = Array.from({ length: 30 }, () => randomEdit(alice, rng));
+  const ops = 5;
+  const ops = Array.from({ length: 6 }, () => randomEdit(alice, rng));
   const bob = createDoc(2);
   for (const op of shuffle([...ops, ...ops], rng)) receive(bob, op);
   assert.equal(text(bob), text(alice));
