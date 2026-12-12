@@ -140,36 +140,26 @@ function text(doc: Doc): string {
 }
 
 function nextClockFrom(doc: Doc, client: number): number {
-  const fromClient = doc.items.filter((x) => x.id.client === client);
-  const max = Math.max(...fromClient.map((x) => x.id.clock));
-  return max;
+  return doc.version.get(client) ?? 0;
 }
 
 function has(doc: Doc, id: ID | null): boolean {
-  if (id == null) return true;
-  const version = doc.version.get(id.client);
-  if (version == null) return false;
-  return id.clock < version;
+  return id === null || id.clock < nextClockFrom(doc, id.client);
 }
 
 function isReady(doc: Doc, op: Op): boolean {
-  if (op.type === "insert") {
-    const hasLeft = has(doc, op.item.origin);
-    const hasRight = has(doc, op.item.rightOrigin);
-    const missingParent = !hasLeft || !hasRight;
-    return !missingParent;
-  }
-
-  const seen = has(doc, op.id);
-  return seen;
+  if (op.type === "delete") return has(doc, op.id);
+  const { id, origin, rightOrigin } = op.item;
+  return (
+    nextClockFrom(doc, id.client) === id.clock &&
+    has(doc, origin) &&
+    has(doc, rightOrigin)
+  );
 }
 
 function isDuplicate(doc: Doc, op: Op): boolean {
-  if (op.type === "insert") {
-    return has(doc, op.item.id);
-  }
-
-  return has(doc, op.id);
+  const is = op.type === "insert" && has(doc, op.item.id);
+  return is;
 }
 
 function sameOp(a: Op, b: Op) {
@@ -198,16 +188,14 @@ function apply(doc: Doc, op: Op): void {
     integrate(doc.items, { ...op.item });
     // resolving one may result in multiple items from that client (if some were pending)
     // being moved off the pending list so we can't just use the current op's clock.
-    const next = nextClockFrom(doc, op.item.id.client);
-    doc.version.set(op.item.id.client, next + 1);
+    doc.version.set(op.item.id.client, op.item.id.clock + 1);
   } else {
     const pos = findIndex(doc.items, op.id);
     const toDelete = doc.items[pos];
     if (toDelete) {
       toDelete.deleted = true;
     }
-    const next = nextClockFrom(doc, op.id.client);
-    doc.version.set(op.id.client, next + 1);
+    doc.items[findIndex(doc.items, op.id)].deleted = true;
   }
   doc.pending = doc.pending.filter((x) => !sameOp(x, op));
 }
@@ -301,7 +289,7 @@ test("any delivery order gives the same text", () => {
   }
 });
 
-test.only("duplicate delivery is ignored (rng)", () => {
+test("duplicate delivery is ignored (rng)", () => {
   const rng = mulberry32(7);
   const alice = createDoc(1);
   const ops = [
