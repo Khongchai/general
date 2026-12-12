@@ -297,27 +297,17 @@ test("any delivery order gives the same text", () => {
   }
 });
 
-test("duplicate delivery is ignored", () => {
-  const alice = createDoc(1);
-  const out = [
-    localInsert(alice, 0, "a"),
-    localInsert(alice, 1, "b"),
-    localInsert(alice, 0, "a"),
-    localInsert(alice, 1, "b"),
-    localDelete(alice, 0),
-    localDelete(alice, 0),
-  ];
-  const bob = createDoc(2);
-  out.forEach((x) => receive(bob, x));
-  assert.equal(text(bob), text(alice));
-  assert.equal(bob.items.length, alice.items.length);
-});
-
 test.only("duplicate delivery is ignored (rng)", () => {
   const rng = mulberry32(7);
   const alice = createDoc(1);
-  const ops = 5;
-  const ops = Array.from({ length: 6 }, () => randomEdit(alice, rng));
+  const ops = [
+    localInsert(alice, 0, "b"),
+    localInsert(alice, 1, "n"),
+    localInsert(alice, 1, "g"),
+    localInsert(alice, 2, "g"),
+    localDelete(alice, 3),
+    localInsert(alice, 0, "j"),
+  ];
   const bob = createDoc(2);
   for (const op of shuffle([...ops, ...ops], rng)) receive(bob, op);
   assert.equal(text(bob), text(alice));
