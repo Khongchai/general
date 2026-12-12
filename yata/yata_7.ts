@@ -214,8 +214,12 @@ function apply(doc: Doc, op: Op): void {
 
 function flushPending(doc: Doc): void {
   if (doc.pending.length === 0) return;
+  const previousSize = doc.pending.length;
   for (const op of doc.pending) {
     apply(doc, op);
+  }
+  if (doc.pending.length !== previousSize) {
+    flushPending(doc);
   }
 }
 
