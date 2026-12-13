@@ -228,7 +228,7 @@ function encodeUpdate(doc: Doc, remote?: StateVector): Update {
       const existing = remote[x.id.client];
       if (!existing) return true;
       // Question: why also return "at"?
-      if (existing <= x.id.clock) return true;
+      if (existing < x.id.clock) return true;
       return false;
     }),
     deletes: doc.items.filter((x) => x.deleted).map((x) => x.id),
