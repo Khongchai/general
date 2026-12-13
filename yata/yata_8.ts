@@ -238,7 +238,6 @@ function encodeUpdate(doc: Doc, remote?: StateVector): Update {
 function applyUpdate(doc: Doc, update: Update): void {
   for (const item of update.items) {
     // this item will be applied in the delete branch.
-    if (item.deleted) break;
     receive(doc, {
       item: item,
       type: "insert",
@@ -268,11 +267,12 @@ function sync(a: Doc, b: Doc): void {
   pull(b, a);
 }
 
-test.only("two peers edit offline, then sync", () => {
+test("two peers edit offline, then sync", () => {
   const rng = mulberry32(1);
   const alice = createDoc(1);
   const bob = createDoc(2);
-  for (const char of "hello") {
+  const startText = "hello";
+  for (const char of startText) {
     localInsert(alice, text(alice).length, char);
   }
   sync(alice, bob);
