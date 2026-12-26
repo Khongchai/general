@@ -2117,6 +2117,53 @@ export function rasterizeBackward(
   background: Vec3,
   dImage: Float64Array,
 ): SplatGrad[] {
+  const { width, height } = raster.image
+  const grads: SplatGrad[] = splats.map(() => ({ mean: [0, 0], conic: [0, 0, 0], color: [0, 0, 0], opacity: 0 }))
+  const T = Float64Array.from(raster.finalT)
+  const after = new Float64Array(width * height * 3)
+  for (let p = 0; p < width * height; p++) {
+    for (let k = 0; k < 3; k++) after[p * 3 + k] = T[p] * background[k]
+  }
+  for (let rank = raster.order.length - 1; rank >= 0; rank--) {
+    const i = raster.order[rank]
+    const s = splats[i]
+    const g = grads[i]
+    const { x0, x1, y0, y1 } = bounds(s, width, height)
+    for (let py = y0; py <= y1; py++) {
+      for (let px = x0; px <= x1; px++) {
+        const p = py * width + px
+        if (rank > raster.last[p]) continue
+        const dx = px + 0.5 - s.mean[0]
+        const dy = py + 0.5 - s.mean[1]
+        const e = power(s, dx, dy)
+        if (e > 0) continue
+        const gauss = Math.exp(e)
+        const raw = s.opacity * gauss
+        const alpha = Math.min(MAX_ALPHA, raw)
+        if (alpha < MIN_ALPHA) continue
+        const before = T[p] / (1 - alpha)
+        let dAlpha = 0
+        for (let k = 0; k < 3; k++) {
+          const dC = dImage[p * 3 + k]
+          g.color[k] += dC * alpha * before
+          dAlpha += dC * (s.color[k] * before - after[p * 3 + k] / (1 - alpha))
+          after[p * 3 + k] += s.color[k] * alpha * before
+        }
+        T[p] = before
+        if (raw > MAX_ALPHA) continue
+        g.opacity += dAlpha * gauss
+        const dPower = dAlpha * s.opacity * gauss
+        const [a, b, c] = s.conic
+        g.mean[0] += dPower * (a * dx + b * dy)
+        g.mean[1] += dPower * (b * dx + c * dy)
+        g.conic[0] += dPower * -0.5 * dx * dx
+        g.conic[1] += dPower * -dx * dy
+        g.conic[2] += dPower * -0.5 * dy * dy
+      }
+    }
+  }
+  return grads
+}
 ```
 
 `optim.ts` (everything except `Adam`, which comes in episode 19):
@@ -2166,6 +2213,21 @@ export function gradientCheck(
   indices: number[],
   h = 1e-6,
 ): number {
+  let worst = 0
+  for (const j of indices) {
+    const keep = params[j]
+    params[j] = keep + h
+    const up = loss()
+    params[j] = keep - h
+    const down = loss()
+    params[j] = keep
+    const numeric = (up - down) / (2 * h)
+    const scale = Math.abs(numeric) + Math.abs(analytic[j])
+    if (scale < 1e-9) continue
+    worst = Math.max(worst, Math.abs(numeric - analytic[j]) / scale)
+  }
+  return worst
+}
 ```
 
 `fit2d.ts` (episode 18 version):
@@ -2579,6 +2641,51 @@ export function densify(
   options: DensifyOptions,
   rng: () => number,
 ): { blobs: Blobs; adam: Adam } {
+  const rows: { source: number; params: Float64Array; depth: number; fresh: boolean }[] = []
+  const copy = (i: number) => blobs.params.slice(i * STRIDE, (i + 1) * STRIDE)
+  for (let i = 0; i < blobs.count; i++) {
+    const row = copy(i)
+    if (sigmoid(row[OPACITY]) < options.minOpacity) continue
+    const average = stats.seen[i] > 0 ? stats.gradSum[i] / stats.seen[i] : 0
+    const room = rows.length + (blobs.count - i) < options.maxCount
+    if (average <= options.gradThreshold || !room) {
+      rows.push({ source: i, params: row, depth: blobs.depth[i], fresh: false })
+      continue
+    }
+    const sx = Math.exp(row[LSX])
+    const sy = Math.exp(row[LSY])
+    if (Math.max(sx, sy) < options.sizeThreshold) {
+      rows.push({ source: i, params: row, depth: blobs.depth[i], fresh: false })
+      rows.push({ source: i, params: copy(i), depth: rng(), fresh: true })
+      continue
+    }
+    const cos = Math.cos(row[ANGLE])
+    const sin = Math.sin(row[ANGLE])
+    for (let k = 0; k < 2; k++) {
+      const child = copy(i)
+      const zx = gaussianRandom(rng) * sx
+      const zy = gaussianRandom(rng) * sy
+      child[MX] += cos * zx - sin * zy
+      child[MY] += sin * zx + cos * zy
+      child[LSX] -= Math.log(1.6)
+      child[LSY] -= Math.log(1.6)
+      rows.push({ source: i, params: child, depth: rng(), fresh: true })
+    }
+  }
+  const params = new Float64Array(rows.length * STRIDE)
+  const depth = new Float64Array(rows.length)
+  const next = new Adam(rows.length * STRIDE)
+  next.t = adam.t
+  rows.forEach((row, j) => {
+    params.set(row.params, j * STRIDE)
+    depth[j] = row.depth
+    if (!row.fresh) {
+      next.m.set(adam.m.subarray(row.source * STRIDE, (row.source + 1) * STRIDE), j * STRIDE)
+      next.v.set(adam.v.subarray(row.source * STRIDE, (row.source + 1) * STRIDE), j * STRIDE)
+    }
+  })
+  return { blobs: { count: rows.length, params, depth }, adam: next }
+}
 ```
 
 </details>
@@ -3512,6 +3619,45 @@ export function densify3D(
   options: Densify3DOptions,
   rng: () => number,
 ): { g: Gaussians; adam: Adam } {
+  const rows: { source: number; values: Float64Array; fresh: boolean }[] = []
+  for (let i = 0; i < g.count; i++) {
+    const r = row(g, i).slice()
+    if (sigmoid(r[OPACITY]) < options.minOpacity) continue
+    const average = stats.seen[i] > 0 ? stats.gradSum[i] / stats.seen[i] : 0
+    const room = rows.length + (g.count - i) < options.maxCount
+    if (average <= options.gradThreshold || !room) {
+      rows.push({ source: i, values: r, fresh: false })
+      continue
+    }
+    const s: Vec3 = [Math.exp(r[SCALE]), Math.exp(r[SCALE + 1]), Math.exp(r[SCALE + 2])]
+    if (Math.max(...s) < options.sizeThreshold) {
+      rows.push({ source: i, values: r, fresh: false })
+      rows.push({ source: i, values: r.slice(), fresh: true })
+      continue
+    }
+    const rot = quatToMat3([r[QUAT], r[QUAT + 1], r[QUAT + 2], r[QUAT + 3]])
+    for (let k = 0; k < 2; k++) {
+      const child = r.slice()
+      const z = [gaussianRandom(rng) * s[0], gaussianRandom(rng) * s[1], gaussianRandom(rng) * s[2]]
+      for (let a = 0; a < 3; a++) {
+        child[MEAN + a] += rot[a * 3] * z[0] + rot[a * 3 + 1] * z[1] + rot[a * 3 + 2] * z[2]
+        child[SCALE + a] -= Math.log(1.6)
+      }
+      rows.push({ source: i, values: child, fresh: true })
+    }
+  }
+  const next = emptyGaussians(rows.length)
+  const nextAdam = new Adam(rows.length * STRIDE)
+  nextAdam.t = adam.t
+  rows.forEach((r, j) => {
+    next.params.set(r.values, j * STRIDE)
+    if (!r.fresh) {
+      nextAdam.m.set(adam.m.subarray(r.source * STRIDE, (r.source + 1) * STRIDE), j * STRIDE)
+      nextAdam.v.set(adam.v.subarray(r.source * STRIDE, (r.source + 1) * STRIDE), j * STRIDE)
+    }
+  })
+  return { g: next, adam: nextAdam }
+}
 ```
 
 `ply.ts`:
