@@ -145,7 +145,14 @@ Part 2 teaches the math for each step above: positions and cameras (vectors, mat
 <summary>Answers</summary>
 
 1. A reflection moves when you move: from one side the hood reflects the sky, from another the ground. The scene has no real reflections, only blobs, so a blob on the hood must show sky-blue from some directions and darker colors from others.
-2. Blending with transparency depends on order. A half-transparent red blob in front of a blue one looks mostly red; swapped, mostly blue. Drawing nearest first (or farthest first) gives the right result; random order doesn't.
+2. Because a blob's share of the pixel depends on what's in front of it. A blob stores its opacity: the fraction it takes of the light that is *still left* when its turn comes, not a fixed share of the final color. Take a red and a blue blob, both 50% opaque, over a white background:
+
+   | | Front blob | Light left | Back blob | Light left for the background |
+   |---|---|---|---|---|
+   | Red in front | red takes 50% | 50% | blue takes half of that: 25% | 25% |
+   | Blue in front | blue takes 50% | 50% | red takes half of that: 25% | 25% |
+
+   The blobs are the same, but red's share is 50% in one case and 25% in the other. Once the shares are known, adding them up in any order gives the same color. Sorting is what gets the shares right: the program handles one blob at a time and tracks the light left at each pixel, so a blob handled too early takes light that a nearer blob should have taken.
 3. Places few photos saw: behind objects, the sky, the floor right under the camera, far away. Training only checks the scene against the photos, so anything no photo constrained can be wrong without increasing the training error. Plain surfaces with no texture (white walls) are also hard, because the software that finds camera positions matches visible features between photos.
 
 </details>
@@ -243,7 +250,7 @@ A **vector** is a list of numbers. In 3D it has three: `(x, y, z)`. We use vecto
 
 **Dot product**: `a · b = aₓbₓ + a_yb_y + a_zb_z`. It is also equal to `|a| |b| cos θ`, where θ is the angle between them. Uses:
 
-- If both are unit vectors, `a · b = cos θ`, so you can get the angle between two directions.
+- If both are unit vectors, `a · b = cos θ`, the *cosine* of the angle between the two directions, not the angle itself. To get the angle, undo the cosine: `θ = acos(a · b)`. For example, two identical directions give `a · b = 1`, and `acos(1) = 0°`.
 - If `u` is a unit vector, `a · u` is how far `a` reaches along `u`.
 - The sign tells you which side: positive means less than 90° apart, 0 means perpendicular, negative means more than 90° apart.
 
