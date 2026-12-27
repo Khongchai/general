@@ -14,12 +14,21 @@ Everything runs on the CPU at small image sizes (64 to 320 pixels across). Real 
 
 The course has four parts:
 
-| Part | Episodes | What you do |
-|---|---|---|
-| 1. The idea | 1–2 | Read. No math, no code. |
-| 2. The math | 3–12 | Work through short exercises on paper. Answers are folded under each episode. |
-| 3. Existing tools | 13–15 | View and edit real scenes, optionally make your own, then read a scene file with your own code. |
-| 4. Build it | 16–25 | Write the renderer and trainer, one module at a time. |
+```text
++-------------------+----------+-----------------------------------------------------------+
+| Part              | Episodes | What you do                                               |
++===================+==========+===========================================================+
+| 1. The idea       | 1–2      | Read. No math, no code.                                   |
++-------------------+----------+-----------------------------------------------------------+
+| 2. The math       | 3–12     | Work through short exercises on paper. Answers are folded |
+|                   |          | under each episode.                                       |
++-------------------+----------+-----------------------------------------------------------+
+| 3. Existing tools | 13–15    | View and edit real scenes, optionally make your own, then |
+|                   |          | read a scene file with your own code.                     |
++-------------------+----------+-----------------------------------------------------------+
+| 4. Build it       | 16–25    | Write the renderer and trainer, one module at a time.     |
++-------------------+----------+-----------------------------------------------------------+
+```
 
 Each episode has:
 
@@ -82,13 +91,22 @@ The hard part is the positions where you didn't take a photo. Producing a correc
 
 A Gaussian splat scene is a list of fuzzy, partly transparent, colored blobs placed in 3D space. A typical scene has between a few hundred thousand and a few million of them. Each blob stores:
 
-| Property | Numbers | Meaning |
-|---|---|---|
-| position | 3 | where its center is (x, y, z) |
-| scale | 3 | how far it extends along each of its three axes |
-| rotation | 4 | which way those axes point |
-| opacity | 1 | how solid it is at its center, from fully transparent to fully solid |
-| color | 3 to 48 | its color, which can change with the direction you look from |
+```text
++----------+---------+---------------------------------------------------------------------+
+| Property | Numbers | Meaning                                                             |
++==========+=========+=====================================================================+
+| position | 3       | where its center is (x, y, z)                                       |
++----------+---------+---------------------------------------------------------------------+
+| scale    | 3       | how far it extends along each of its three axes                     |
++----------+---------+---------------------------------------------------------------------+
+| rotation | 4       | which way those axes point                                          |
++----------+---------+---------------------------------------------------------------------+
+| opacity  | 1       | how solid it is at its center, from fully transparent to fully      |
+|          |         | solid                                                               |
++----------+---------+---------------------------------------------------------------------+
+| color    | 3 to 48 | its color, which can change with the direction you look from        |
++----------+---------+---------------------------------------------------------------------+
+```
 
 Scale plus rotation makes each blob an **ellipsoid**: a stretched sphere. It can be round, flat like a coin, or long like a needle. The blob is solid at the center and fades out toward its edges, following the bell curve. That bell curve is the **Gaussian function**, which is where the name comes from.
 
@@ -147,10 +165,18 @@ Part 2 teaches the math for each step above: positions and cameras (vectors, mat
 1. A reflection moves when you move: from one side the hood reflects the sky, from another the ground. The scene has no real reflections, only blobs, so a blob on the hood must show sky-blue from some directions and darker colors from others.
 2. Because a blob's share of the pixel depends on what's in front of it. A blob stores its opacity: the fraction it takes of the light that is *still left* when its turn comes, not a fixed share of the final color. Take a red and a blue blob, both 50% opaque, over a white background:
 
-   | | Front blob | Light left | Back blob | Light left for the background |
-   |---|---|---|---|---|
-   | Red in front | red takes 50% | 50% | blue takes half of that: 25% | 25% |
-   | Blue in front | blue takes 50% | 50% | red takes half of that: 25% | 25% |
+   ```text
+   +---------------+----------------+------------+---------------------+----------------------+
+   |               | Front blob     | Light left | Back blob           | Light left for the   |
+   |               |                |            |                     | background           |
+   +===============+================+============+=====================+======================+
+   | Red in front  | red takes 50%  | 50%        | blue takes half of  | 25%                  |
+   |               |                |            | that: 25%           |                      |
+   +---------------+----------------+------------+---------------------+----------------------+
+   | Blue in front | blue takes 50% | 50%        | red takes half of   | 25%                  |
+   |               |                |            | that: 25%           |                      |
+   +---------------+----------------+------------+---------------------+----------------------+
+   ```
 
    The blobs are the same, but red's share is 50% in one case and 25% in the other. Once the shares are known, adding them up in any order gives the same color. Sorting is what gets the shares right: the program handles one blob at a time and tracks the light left at each pixel, so a blob handled too early takes light that a nearer blob should have taken.
 3. Places few photos saw: behind objects, the sky, the floor right under the camera, far away. Training only checks the scene against the photos, so anything no photo constrained can be wrong without increasing the training error. Plain surfaces with no texture (white walls) are also hard, because the software that finds camera positions matches visible features between photos.
@@ -258,7 +284,24 @@ A **vector** is a list of numbers. In 3D it has three: `(x, y, z)`. We use vecto
 
 ### Where this shows up
 
-Blob centers are points. The direction from the camera to a blob picks its color (episode 10). A camera's right, down and forward axes are three perpendicular unit vectors (episode 6).
+```text
++--------------------------------------------+---------------------------------------------+
+| Where                                      | Operation                                   |
++============================================+=============================================+
+| A blob's center is a point                 | none, it's just stored                      |
++--------------------------------------------+---------------------------------------------+
+| The direction from the camera to a blob,   | subtract, then normalize                    |
+| which picks its color (episode 10)         |                                             |
++--------------------------------------------+---------------------------------------------+
+| Building the camera's right, down and      | cross product: given two directions, it     |
+| forward axes, three perpendicular unit     | returns one perpendicular to both           |
+| vectors (episode 6)                        |                                             |
++--------------------------------------------+---------------------------------------------+
+| Finding how far right, down and forward of | dot product: take the offset from the       |
+| the camera a blob is (episode 6)           | camera to the blob, and dot it with each    |
+|                                            | axis                                        |
++--------------------------------------------+---------------------------------------------+
+```
 
 ### Exercises
 
@@ -495,12 +538,16 @@ g(x) = exp(−x² / (2σ²))
 
 It's 1 at `x = 0` and falls off symmetrically. **σ** (sigma, the standard deviation) sets the width:
 
-| x | g(x) |
-|---|---|
-| 0 | 1 |
-| σ | e^(−1/2) ≈ 0.61 |
-| 2σ | e^(−2) ≈ 0.14 |
+```text
++----+------------------+
+| x  | g(x)             |
++====+==================+
+| 0  | 1                |
+| σ  | e^(−1/2) ≈ 0.61  |
+| 2σ | e^(−2) ≈ 0.14    |
 | 3σ | e^(−4.5) ≈ 0.011 |
++----+------------------+
+```
 
 Beyond 3σ it's about 1% and renderers ignore it. **σ²** is the **variance**. Centered at μ: `exp(−(x − μ)² / (2σ²))`.
 
@@ -718,12 +765,16 @@ Shiny and reflective surfaces look different from different angles. Each blob th
 
 The function is a sum of fixed **basis functions** of the direction, each multiplied by a stored coefficient, separately for red, green and blue. It's like approximating a function with a polynomial `a + b·x + c·x²`: the shapes are fixed and only the coefficients are learned. The functions used are **spherical harmonics**, ordered by **degree**:
 
-| Degree | Functions added | Total | What they can express |
-|---|---|---|---|
-| 0 | 1 constant | 1 | same color from everywhere |
-| 1 | 3: proportional to x, y, z | 4 | one side brighter than the other |
-| 2 | 5: products like xy, 2z² − x² − y² | 9 | finer variation |
-| 3 | 7: cubic terms | 16 | highlights that change quickly |
+```text
++--------+------------------------------------+-------+----------------------------------+
+| Degree | Functions added                    | Total | What they can express            |
++========+====================================+=======+==================================+
+| 0      | 1 constant                         | 1     | same color from everywhere       |
+| 1      | 3: proportional to x, y, z         | 4     | one side brighter than the other |
+| 2      | 5: products like xy, 2z² − x² − y² | 9     | finer variation                  |
+| 3      | 7: cubic terms                     | 16    | highlights that change quickly   |
++--------+------------------------------------+-------+----------------------------------+
+```
 
 With degree 3 and three colors that's 48 numbers per blob. In the `.ply` file, `f_dc_0..2` are the degree-0 coefficients and `f_rest_0..44` the other 45.
 
@@ -805,11 +856,15 @@ If w affects L through several paths, **add** the contributions. That's everywhe
 
 The stored ("raw") numbers can be anything. Functions turn them into valid values:
 
-| Property | Activation | Range | Derivative |
-|---|---|---|---|
-| opacity | `σ(w) = 1 / (1 + e^(−w))` (sigmoid) | (0, 1) | `σ(w)(1 − σ(w))` |
-| scale | `exp(w)` | (0, ∞) | `exp(w)` |
-| rotation | `q / |q|` | unit quaternions | episode 12 |
+```text
++----------+-----------------------------------+------------------+----------------+
+| Property | Activation                        | Range            | Derivative     |
++==========+===================================+==================+================+
+| opacity  | σ(w) = 1 / (1 + e^(−w)) (sigmoid) | (0, 1)           | σ(w)(1 − σ(w)) |
+| scale    | exp(w)                            | (0, ∞)           | exp(w)         |
+| rotation | q / |q|                           | unit quaternions | episode 12     |
++----------+-----------------------------------+------------------+----------------+
+```
 
 Why not store opacity directly and clamp it to [0, 1]? When clamped, the derivative is 0, and a blob stuck at the limit can never learn its way back. The sigmoid always has a nonzero slope. Its inverse, `logit(p) = ln(p / (1 − p))`, converts an opacity to its stored form: the `.ply` file stores `logit(opacity)` and `ln(scale)`.
 
@@ -956,12 +1011,23 @@ The pieces outside the three rules:
 
 Small scenes with full color data (SH degree 3), from the sample files the SuperSplat documentation uses:
 
-| File | Size | Splats |
-|---|---|---|
-| [toy-cat.ply](https://raw.githubusercontent.com/willeastcott/assets/main/toy-cat.ply) | 5.8 MB | 23,261 |
-| [headphones.ply](https://raw.githubusercontent.com/willeastcott/assets/main/headphones.ply) | 5.1 MB | 20,561 |
-| [skull.ply](https://raw.githubusercontent.com/willeastcott/assets/main/skull.ply) | 23.5 MB | 94,936 |
-| [biker.ply](https://raw.githubusercontent.com/willeastcott/assets/main/biker.ply) | 8.6 MB | 152,789 (degree 0 only) |
+```text
++----------------+---------+-------------------------+
+| File           | Size    | Splats                  |
++================+=========+=========================+
+| toy-cat.ply    | 5.8 MB  | 23,261                  |
+| headphones.ply | 5.1 MB  | 20,561                  |
+| skull.ply      | 23.5 MB | 94,936                  |
+| biker.ply      | 8.6 MB  | 152,789 (degree 0 only) |
++----------------+---------+-------------------------+
+```
+
+Downloads:
+
+- toy-cat.ply: <https://raw.githubusercontent.com/willeastcott/assets/main/toy-cat.ply>
+- headphones.ply: <https://raw.githubusercontent.com/willeastcott/assets/main/headphones.ply>
+- skull.ply: <https://raw.githubusercontent.com/willeastcott/assets/main/skull.ply>
+- biker.ply: <https://raw.githubusercontent.com/willeastcott/assets/main/biker.ply>
 
 A full-size scene, straight from the original research code: the bonsai from the paper, [point_cloud.ply after 7000 steps](https://huggingface.co/datasets/dylanebert/3dgs/resolve/main/bonsai/point_cloud/iteration_7000/point_cloud.ply), 287 MB, 1.16 million splats. The same folder on Hugging Face also has the `cameras.json` with the training camera poses.
 
@@ -996,15 +1062,29 @@ head -c 1600 toy-cat.ply | strings | head -70
 
 You'll see `element vertex 23261` and 62 `property float` lines. Map them to the math:
 
-| Properties | Count | Meaning | Stored as | Episode |
-|---|---|---|---|---|
-| `x y z` | 3 | center | as is | 3 |
-| `nx ny nz` | 3 | unused, written as 0 | — | — |
-| `f_dc_0..2` | 3 | degree-0 color, R G B | spherical harmonic coefficient | 10 |
-| `f_rest_0..44` | 45 | degrees 1 to 3: first all 15 red coefficients, then 15 green, then 15 blue | coefficients | 10 |
-| `opacity` | 1 | opacity | logit (apply sigmoid) | 11 |
-| `scale_0..2` | 3 | sizes along the blob's axes | natural log (apply exp) | 8, 11 |
-| `rot_0..3` | 4 | rotation, `w x y z` | quaternion, not normalized | 5 |
+```text
++--------------+-------+----------------------------+----------------------------+---------+
+| Properties   | Count | Meaning                    | Stored as                  | Episode |
++==============+=======+============================+============================+=========+
+| x y z        | 3     | center                     | as is                      | 3       |
++--------------+-------+----------------------------+----------------------------+---------+
+| nx ny nz     | 3     | unused, written as 0       | —                          | —       |
++--------------+-------+----------------------------+----------------------------+---------+
+| f_dc_0..2    | 3     | degree-0 color, R G B      | spherical harmonic         | 10      |
+|              |       |                            | coefficient                |         |
++--------------+-------+----------------------------+----------------------------+---------+
+| f_rest_0..44 | 45    | degrees 1 to 3: first all  | coefficients               | 10      |
+|              |       | 15 red coefficients, then  |                            |         |
+|              |       | 15 green, then 15 blue     |                            |         |
++--------------+-------+----------------------------+----------------------------+---------+
+| opacity      | 1     | opacity                    | logit (apply sigmoid)      | 11      |
++--------------+-------+----------------------------+----------------------------+---------+
+| scale_0..2   | 3     | sizes along the blob's     | natural log (apply exp)    | 8, 11   |
+|              |       | axes                       |                            |         |
++--------------+-------+----------------------------+----------------------------+---------+
+| rot_0..3     | 4     | rotation, w x y z          | quaternion, not normalized | 5       |
++--------------+-------+----------------------------+----------------------------+---------+
+```
 
 After the header comes the binary body: for each splat, 62 floats of 4 bytes each, little-endian, in header order.
 
@@ -1134,13 +1214,17 @@ The header ends at the first `end_header\n`. Each row has one 4-byte float per p
 
 **Our in-memory layout.** All splats go into one `Float64Array`, 14 numbers per splat, in their stored (not activated) form:
 
-| Offset | Count | Content |
-|---|---|---|
-| 0 | 3 | center |
-| 3 | 3 | log scale |
-| 6 | 4 | quaternion `w x y z` |
-| 10 | 3 | degree-0 color coefficients |
-| 13 | 1 | opacity logit |
+```text
++--------+-------+-----------------------------+
+| Offset | Count | Content                     |
++========+=======+=============================+
+| 0      | 3     | center                      |
+| 3      | 3     | log scale                   |
+| 6      | 4     | quaternion w x y z          |
+| 10     | 3     | degree-0 color coefficients |
+| 13     | 1     | opacity logit               |
++--------+-------+-----------------------------+
+```
 
 One flat typed array is faster than an object per splat, and later the optimizer treats all parameters as one long list. Higher-degree color coefficients go into a second array, `shRest`, ordered `[splat][coefficient][channel]`. The file orders them per channel (all red first), so the reader has to reorder them.
 
@@ -1964,13 +2048,17 @@ export function rasterize(splats: Splat[], width: number, height: number, backgr
 
 **The 2D blob.** For fitting an image, each blob has 9 numbers in one `Float64Array` row:
 
-| Offset | Content | Activation |
-|---|---|---|
-| 0, 1 | center x, y in pixels | none |
-| 2, 3 | log σₓ, log σ_y | exp |
-| 4 | angle θ | none |
-| 5, 6, 7 | red, green, blue | none |
-| 8 | opacity logit | sigmoid |
+```text
++---------+-----------------------+------------+
+| Offset  | Content               | Activation |
++=========+=======================+============+
+| 0, 1    | center x, y in pixels | none       |
+| 2, 3    | log σₓ, log σ_y       | exp        |
+| 4       | angle θ               | none       |
+| 5, 6, 7 | red, green, blue      | none       |
+| 8       | opacity logit         | sigmoid    |
++---------+-----------------------+------------+
+```
 
 plus a fixed random depth per blob (not learned; it only sets the drawing order). `toSplats` turns the rows into `Splat`s using episode 7's formulas for A, B, C, with `radius = 3 · max(σₓ, σ_y)`.
 
@@ -2379,13 +2467,17 @@ These use only `d(sin θ)/dθ = cos θ` and `d(cos θ)/dθ = −sin θ`. Multipl
 
 **Adam** (episode 11). Per-slot learning rates, in each slot's own units per step:
 
-| Slot | Learning rate |
-|---|---|
-| center | 0.2 pixels |
-| log σ | 0.01 |
-| θ | 0.02 radians |
-| color | 0.01 |
-| opacity logit | 0.05 |
+```text
++---------------+---------------+
+| Slot          | Learning rate |
++===============+===============+
+| center        | 0.2 pixels    |
+| log σ         | 0.01          |
+| θ             | 0.02 radians  |
+| color         | 0.01          |
+| opacity logit | 0.05          |
++---------------+---------------+
+```
 
 ### Build
 
@@ -2531,12 +2623,22 @@ export class Adam {
 
 After each backward pass, record for every blob the length of its center's gradient, `|∂L/∂mean|`, and how many times it was visible (nonzero gradient). Every 100 steps, take the average and act:
 
-| Condition | Action |
-|---|---|
-| opacity < 0.02 | **prune**: remove it |
-| average gradient > threshold and largest σ < 3 px | **clone**: keep it and add an identical copy with a new random depth |
-| average gradient > threshold and largest σ ≥ 3 px | **split**: replace it with 2 blobs, centers sampled from the blob's own Gaussian, σ divided by 1.6 |
-| otherwise | keep |
+```text
++--------------------------------------------+---------------------------------------------+
+| Condition                                  | Action                                      |
++============================================+=============================================+
+| opacity < 0.02                             | prune: remove it                            |
++--------------------------------------------+---------------------------------------------+
+| average gradient > threshold and largest σ | clone: keep it and add an identical copy    |
+| < 3 px                                     | with a new random depth                     |
++--------------------------------------------+---------------------------------------------+
+| average gradient > threshold and largest σ | split: replace it with 2 blobs, centers     |
+| ≥ 3 px                                     | sampled from the blob's own Gaussian, σ     |
+|                                            | divided by 1.6                              |
++--------------------------------------------+---------------------------------------------+
+| otherwise                                  | keep                                        |
++--------------------------------------------+---------------------------------------------+
+```
 
 To sample a point from a blob's Gaussian: draw `zₓ, z_y` from the standard normal distribution (`gaussianRandom`), scale by `σₓ, σ_y`, rotate by θ, add to the center. This is `R · S · z` from episode 8, in 2D.
 
@@ -3079,13 +3181,17 @@ The position also changes the splat's shape (J depends on x, y, z), and this epi
 
 **Learning rates** (per step, Adam):
 
-| Slots | What | Rate |
-|---|---|---|
-| 0–2 | center | 0.002 world units |
-| 3–5 | log scale | 0.01 |
-| 6–9 | quaternion | 0.005 |
-| 10–12 | color coefficient | 0.02 |
-| 13 | opacity logit | 0.05 |
+```text
++-------+-------------------+-------------------+
+| Slots | What              | Rate              |
++=======+===================+===================+
+| 0–2   | center            | 0.002 world units |
+| 3–5   | log scale         | 0.01              |
+| 6–9   | quaternion        | 0.005             |
+| 10–12 | color coefficient | 0.02              |
+| 13    | opacity logit     | 0.05              |
++-------+-------------------+-------------------+
+```
 
 In this episode the scale and rotation rates are set to 0 in the test.
 
@@ -3711,18 +3817,39 @@ No checkpoint this time. The original code is in two repositories: [graphdeco-in
 
 ### Where each piece lives
 
-| Your code | Original | File |
-|---|---|---|
-| `quatToMat3`, `covariance3` | `computeCov3D` | `cuda_rasterizer/forward.cu` |
-| `projectGaussian` steps 1–6 | `preprocessCUDA` → `in_frustum`, `computeCov2D` (the 0.3 is here) | `forward.cu`, `auxiliary.h` |
-| `shBasis`, `shColor` | `computeColorFromSH`, constants `SH_C0..SH_C3` | `forward.cu`, `auxiliary.h` |
-| sort by depth | `duplicateWithKeys` + CUB radix sort on (tile, depth) keys | `cuda_rasterizer/rasterizer_impl.cu` |
-| `rasterize` | `renderCUDA` | `forward.cu` |
-| `rasterizeBackward` | `renderCUDA` | `cuda_rasterizer/backward.cu` |
-| `backward` steps 1–4 | `computeCov2DCUDA` | `backward.cu` |
-| `backward` steps 5–7 | `computeCov3D` | `backward.cu` |
-| activations, `densify`, `writePly` | `GaussianModel`: `densify_and_clone`, `densify_and_split`, `prune_points`, `save_ply` | `scene/gaussian_model.py` |
-| training loop | `training` | `train.py` |
+```text
++--------------------------+--------------------------+------------------------------------+
+| Your code                | Original                 | File                               |
++==========================+==========================+====================================+
+| quatToMat3, covariance3  | computeCov3D             | cuda_rasterizer/forward.cu         |
++--------------------------+--------------------------+------------------------------------+
+| projectGaussian steps    | preprocessCUDA →         | forward.cu, auxiliary.h            |
+| 1–6                      | in_frustum, computeCov2D |                                    |
+|                          | (the 0.3 is here)        |                                    |
++--------------------------+--------------------------+------------------------------------+
+| shBasis, shColor         | computeColorFromSH,      | forward.cu, auxiliary.h            |
+|                          | constants SH_C0..SH_C3   |                                    |
++--------------------------+--------------------------+------------------------------------+
+| sort by depth            | duplicateWithKeys + CUB  | cuda_rasterizer/rasterizer_impl.cu |
+|                          | radix sort on (tile,     |                                    |
+|                          | depth) keys              |                                    |
++--------------------------+--------------------------+------------------------------------+
+| rasterize                | renderCUDA               | forward.cu                         |
++--------------------------+--------------------------+------------------------------------+
+| rasterizeBackward        | renderCUDA               | cuda_rasterizer/backward.cu        |
++--------------------------+--------------------------+------------------------------------+
+| backward steps 1–4       | computeCov2DCUDA         | backward.cu                        |
++--------------------------+--------------------------+------------------------------------+
+| backward steps 5–7       | computeCov3D             | backward.cu                        |
++--------------------------+--------------------------+------------------------------------+
+| activations, densify,    | GaussianModel:           | scene/gaussian_model.py            |
+| writePly                 | densify_and_clone,       |                                    |
+|                          | densify_and_split,       |                                    |
+|                          | prune_points, save_ply   |                                    |
++--------------------------+--------------------------+------------------------------------+
+| training loop            | training                 | train.py                           |
++--------------------------+--------------------------+------------------------------------+
+```
 
 ### What they do that you didn't
 
