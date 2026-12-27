@@ -337,8 +337,8 @@ A **matrix** is a grid of numbers. We mostly need 3×3 and 2×2. Write the entry
 **Matrix times vector**: each output number is one row of the matrix dotted with the vector.
 
 ```
-| 1 2 |   | 1 |   | 1·1 + 2·1 |   | 3 |
-| 3 4 | · | 1 | = | 3·1 + 4·1 | = | 7 |
+| 1 2 |   | 5 |   | 1·5 + 2·6 |   | 17 |
+| 3 4 | · | 6 | = | 3·5 + 4·6 | = | 39 |
 ```
 
 **A matrix is a transformation.** Multiply `(1, 0)` and you get the first column; `(0, 1)` gives the second column. So the columns tell you where the axes go, and every other vector follows along. A **scale matrix** has numbers only on the diagonal: `diag(2, 3)` stretches x by 2 and y by 3.
@@ -347,9 +347,50 @@ A **matrix** is a grid of numbers. We mostly need 3×3 and 2×2. Write the entry
 
 **Identity** `I` has 1s on the diagonal and 0 elsewhere. It changes nothing.
 
-**Transpose** `Mᵀ` swaps rows and columns: `Mᵀ[r][c] = M[c][r]`. A rule you'll use: `(A B)ᵀ = Bᵀ Aᵀ`, with the order reversed.
+**Transpose** `Mᵀ` swaps rows and columns: `Mᵀ[r][c] = M[c][r]`. Each row becomes a column:
 
-**Symmetric**: `M = Mᵀ`. The matrices that describe blob shapes (covariances, episode 7) are symmetric.
+```text
+M = | 1  2  3 |        Mᵀ = | 1  4 |
+    | 4  5  6 |             | 2  5 |
+                            | 3  6 |
+```
+
+`M[0][2] = 3` moved to `Mᵀ[2][0] = 3`, and the 2×3 matrix became 3×2.
+
+A rule you'll use: `(A B)ᵀ = Bᵀ Aᵀ`, with the order reversed. For example:
+
+```text
+A = | 1  2 |    B = | 5  6 |    A B = | 19  22 |
+    | 3  4 |        | 7  8 |          | 43  50 |
+
+(A B)ᵀ = | 19  43 |
+         | 22  50 |
+
+Bᵀ Aᵀ  = | 5  7 | | 1  3 |  =  | 19  43 |    same
+         | 6  8 | | 2  4 |     | 22  50 |
+
+Aᵀ Bᵀ  = | 1  3 | | 5  7 |  =  | 23  31 |    different
+         | 2  4 | | 6  8 |     | 34  46 |
+```
+
+The order flips because each number in `A B` is a row of A dotted with a column of B. Transposing turns B's columns into the rows of `Bᵀ`, and multiplication takes its rows from the matrix on the left, so `Bᵀ` goes first.
+
+**Symmetric**: `M = Mᵀ`. The numbers match across the diagonal from top left to bottom right:
+
+```text
+symmetric          not symmetric
+| 4  1 |           | 4  1 |
+| 1  9 |           | 7  9 |
+```
+
+The matrices that describe blob shapes (covariances, episode 7) are symmetric. Their off-diagonal numbers say how much two axes vary together, and "x with y" is the same as "y with x".
+
+A matrix times its own transpose is always symmetric, because `(A Aᵀ)ᵀ = (Aᵀ)ᵀ Aᵀ = A Aᵀ`:
+
+```text
+A Aᵀ = | 1  2 | | 1  3 |  =  |  5  11 |
+       | 3  4 | | 2  4 |     | 11  25 |
+```
 
 **2×2 determinant**: for `[[a, b], [c, d]]`, `det = a d − b c`. It is the factor by which the matrix scales areas. `det = 0` means it squashes the plane flat onto a line, which can't be undone.
 

@@ -1,0 +1,1 @@
+- Understand this truth about matrix transposition -- . The reason it matters is that it lets you move a matrix from one side of a dot product to the other:
