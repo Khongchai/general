@@ -67,8 +67,23 @@ const multiply = (a: Matrix, b: Matrix): Matrix => [
   const transformed = multiply(rotate(Matrix.ident(), Math.PI), shearing);
   const transposed = transpose(transformed);
   const rotationUndone = multiply(transposed, transformed);
-
   const transposedShearing = multiply(transpose(shearing), shearing);
+
+  /**
+    multiply(transpose(shearing), shearing);
+    multiply(transposed, transformed);
+
+    Produces the same output. As if rotation never existed!
+
+    +------------------------------------------------------+------------------------------+
+    | You want                                             | Use                          |
+    +------------------------------------------------------+------------------------------+
+    | To measure the stretch and shear, ignoring rotation  | A^T * A                      |
+    | To check that something is a pure rotation           | A^T * A = I, and det(A) = +1 |
+    | To undo a known rotation                             | R^T * A                      |
+    | To undo everything                                   | A^-1 * A                     |
+    +------------------------------------------------------+------------------------------+
+  */
   if (!Matrix.equal(rotationUndone, transposedShearing)) {
     throw new Error("Not equal");
   }
