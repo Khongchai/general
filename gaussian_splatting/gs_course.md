@@ -708,7 +708,7 @@ First subtract the eye, which gives the arrow from the camera to the point in wo
 
 The rows of `R` are the camera's right, down and forward axes written in world coordinates. Multiplying by R takes the dot product with each, which gives "how far right", "how far down", "how far forward".
 
-Camera files often give you only `R` and `t`. To find where the camera was, start from `t = −R · eye` and solve for `eye`:
+Camera files usually store one `R` and `t` per photo, worked out from the photos before training starts. They often don't store the eye. To find where a camera was, start from `t = −R · eye` and solve for `eye`:
 
 ```
 t       = −R · eye
@@ -717,13 +717,75 @@ Rᵀ · t  = −eye                Rᵀ · R = I, because R is a rotation
 eye     = −Rᵀ · t             flip the sign on both sides
 ```
 
-To aim a camera at a point (**look-at**), we need the three rows of `R`:
+### One formula, two uses
+
+There are four things to keep apart:
+
+1. **`eye`**: where the camera is.
+2. **`R`**: which way the camera is turned.
+3. **`point_from_camera = R · (point_in_world − eye)`**: where a point is, measured from that camera. This works for any `R`, whether or not the camera is aimed at anything.
+4. **Aiming**: choosing `R` so that one particular point, the target, comes out as `(0, 0, distance)`.
+
+So `point_from_camera` is not the result of aiming. It's a measurement, and you can take it before or after you aim. Put a camera at `eye = (3, 0, 4)` and measure the point `(0, 0, 0)`. Both times, `point_in_world − eye` is `(−3, 0, −4)`.
+
+Before aiming, say the camera faces along −z:
+
+```
+right   = (1, 0, 0)       x = right   · (−3, 0, −4) = −3
+down    = (0, −1, 0)      y = down    · (−3, 0, −4) = 0
+forward = (0, 0, −1)      z = forward · (−3, 0, −4) = 4
+
+point_from_camera = (−3, 0, 4)       3 to the left, 4 ahead
+```
+
+Now turn the camera toward the point. The next section shows how to find these three rows:
+
+```
+right   = (0.8, 0, −0.6)      x = right   · (−3, 0, −4) = −2.4 + 2.4 = 0
+down    = (0, −1, 0)          y = down    · (−3, 0, −4) = 0
+forward = (−0.6, 0, −0.8)     z = forward · (−3, 0, −4) = 1.8 + 3.2 = 5
+
+point_from_camera = (0, 0, 5)        straight ahead, 5 away
+```
+
+The point and the eye didn't move. Only `R` changed, so the measurement changed. The formula is the same, but it's used in two directions:
+
+```text
++------------------+--------------------------------------------------------+-------------------+
+| Use              | You have                                               | You work out      |
++==================+========================================================+===================+
+| Measuring        | eye, R, any point                                      | point_from_camera |
++------------------+--------------------------------------------------------+-------------------+
+| Aiming (look-at) | eye, target, and the result you want: (0, 0, distance) | R                 |
++------------------+--------------------------------------------------------+-------------------+
+```
+
+A camera has only one `R`, its current rotation. Aiming works out new rows and overwrites it. Measuring only reads it, and doesn't care how it was set: by look-at, from a camera file, or by hand.
+
+> **Aiming happens once per camera, and the target is the only point in the scene it uses. After that, `R` is fixed and you measure every point in the scene with it. Only points straight ahead of the camera get x = 0 and y = 0.**
+
+### Aiming a camera: look-at
+
+To aim a camera at a point (**look-at**), start from the result we want. The target should be 0 to the right, 0 down, and some distance straight ahead:
+
+```
+R · (target − eye) = (0, 0, distance)
+```
+
+So we are looking for the `R` that makes the target's x and y zero, with z positive so the target is in front of the camera. x is `right · (target − eye)` and y is `down · (target − eye)`. A dot product is zero when the two arrows are perpendicular, so right and down both have to be perpendicular to the arrow from the eye to the target.
+
+Many arrows are perpendicular to `target − eye`, one for each way you could roll the camera. To pick one, look-at takes a third input besides `eye` and `target`: **`up`**, a vector that says which direction is up in the world. You choose it, usually `(0, 1, 0)`, and use the same one for every camera in the scene. It's a direction, not a position, so it doesn't depend on where the camera is.
+
+`up` is not the camera's own up. When the camera looks down at something, its own up tilts with it, but `up` stays `(0, 1, 0)`. It's only used to find `right`.
+
+Now we can build the three rows of `R`:
 
 1. **forward** has to point from the camera to the target. That arrow is `target − eye`, and normalizing makes it a unit vector.
 2. **right** has to be at 90° to forward. It should also be level, so the picture isn't tilted, which means at 90° to the world's `up`. The cross product gives a vector perpendicular to both. Its length is less than 1 unless forward and up are perpendicular, so normalize it.
 3. **down** has to be at 90° to both of those: another cross product. Forward and right are perpendicular unit vectors, so its length is already 1.
 
 ```
+up      = (0, 1, 0)                  chosen by you: the world's up
 forward = normalize(target − eye)
 right   = normalize(forward × up)
 down    = forward × right
@@ -731,9 +793,25 @@ R rows  = right, down, forward
 t       = −R · eye
 ```
 
-This puts the target in the center of the picture: right and down are perpendicular to `target − eye`, so the target is 0 to the right, 0 down, and straight ahead.
+This puts the target in the center of the picture. With the earlier camera, `eye = (3, 0, 4)`, `target = (0, 0, 0)` and `up = (0, 1, 0)`, the recipe gives the three rows used above:
 
-`up` is the world direction you want to appear upward in the image. Scenes from different tools use different "up" directions, so when a render comes out upside down, flip `up`.
+```
+target − eye = (−3, 0, −4)                              length 5
+forward      = (−3, 0, −4) / 5                        = (−0.6, 0, −0.8)
+right        = normalize((−0.6, 0, −0.8) × (0, 1, 0)) = (0.8, 0, −0.6)
+down         = (−0.6, 0, −0.8) × (0.8, 0, −0.6)       = (0, −1, 0)
+
+target_from_camera = R · (target − eye)               = (0, 0, 5)
+```
+
+The target is still at `(0, 0, 0)` in the world. `(0, 0, 5)` is where it is measured from the camera: 0 right, 0 down, 5 ahead. z is the distance from the eye to the target. Other points generally get an x or y that isn't zero, and the next section turns those into a position in the picture.
+
+x = 0 and y = 0 don't settle everything: you could roll the camera sideways and the target would stay in the center. Making `right` level, using `up`, picks the one roll where the picture is upright.
+
+Two things can go wrong with `up`:
+
+- **The render comes out upside down.** Scenes from different tools use different up directions, so flip `up`.
+- **The camera looks straight up or straight down.** Then `forward` and `up` lie along the same line, their cross product is `(0, 0, 0)`, and there is no `right` to normalize. Pick a different `up` for that camera, such as `(0, 0, 1)`.
 
 ### From camera to pixels: the pinhole model
 

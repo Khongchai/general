@@ -62,12 +62,12 @@ const lookAtAim: Visual = {
   episode: 6,
   after: 'This puts the target in the center of the picture',
   title: 'How look-at aims',
-  text: 'Move the eye and the target. Untick the aim and move the target again: R stays as it was, so the target leaves the cross.',
+  text: 'The camera has one R. While aiming is on, look-at overwrites it after every move. Untick it and move the target: R stays as it was, so the target leaves the cross. The arrow marked up (world) never turns with the camera.',
   mount(s) {
     const world = s.svg('The scene from outside')
     const picture = s.svg('What the camera sees')
     const [outside, inside] = [new Space(world), new Space(picture)]
-    const view = orbit(s, world, { distance: 12, yaw: 1.2, pitch: 0.42, center: [0.5, 0.7, 1] })
+    const view = orbit(s, world, { distance: 14, yaw: 1.2, pitch: 0.42, center: [0.5, 0.7, 1] })
     const axes = ['x', 'y', 'z']
     const start = { target: [0, 0.5, 0], eye: [3, 2, 5] }
     const target = axes.map((a, i) => s.slider(`Target ${a}`, { min: i === 1 ? 0 : -3, max: 3, value: start.target[i], step: 0.1, digits: 1 }))
@@ -98,6 +98,7 @@ const lookAtAim: Visual = {
       outside.path([e, p], { color: 'var(--ink)', width: 1.5, dash: '6 5' })
       const axis = (k: number) => add(e, scale([R[k * 3], R[k * 3 + 1], R[k * 3 + 2]], 1.7))
       outside.arrow(e, axis(0), 'var(--red)', 'right').arrow(e, axis(1), 'var(--ochre)', 'down').arrow(e, axis(2), 'var(--blue)', 'forward')
+      outside.arrow(e, add(e, [0, 1.7, 0]), 'var(--ink)', 'up (world)')
       outside.dot(p, 'var(--ink)', 'target').dot(e, 'var(--ink)', 'eye').end()
       const [w, h] = size(picture)
       const t = scale(mulVec3(R, e), -1)
@@ -109,8 +110,11 @@ const lookAtAim: Visual = {
       inside.out.push(`<path d="M${w / 2 - 26} ${h / 2}h16m20 0h16M${w / 2} ${h / 2 - 26}v16m0 20v16" stroke="var(--ink)" stroke-width="2"/>`)
       inside.end()
       const seen = add(mulVec3(R, p), t)
+      const aimed = aim.v && !lost
+      const how = (formula: string, row: number) => (aimed ? formula : `row ${row} of R, unchanged`).padEnd(23)
+      const centered = Math.hypot(seen[0], seen[1]) < 0.005 && seen[2] > 0
       show(
-        `forward = normalize(target − eye)   ${ink('blue', vec([R[6], R[7], R[8]]))}\nright   = normalize(forward × up)   ${ink('red', vec([R[0], R[1], R[2]]))}\ndown    = forward × right           ${ink('ochre', vec([R[3], R[4], R[5]]))}\nt       = −R · eye                  ${vec(t)}\nR · target + t = ${vec(seen)}${lost ? '   The eye is straight above or below: right has no direction.' : ''}`,
+        `up      = the world's up, chosen    ${vec([0, 1, 0])}\nforward = ${how('normalize(target − eye)', 3)}   ${ink('blue', vec([R[6], R[7], R[8]]))}\nright   = ${how('normalize(forward × up)', 1)}   ${ink('red', vec([R[0], R[1], R[2]]))}\ndown    = ${how('forward × right', 2)}   ${ink('ochre', vec([R[3], R[4], R[5]]))}\nt       = −R · eye                  ${vec(t)}\nR · target + t = ${vec(seen)}   ${aim.v && lost ? 'The eye is straight above or below: right has no direction.' : centered ? 'aimed: x and y are 0' : 'not aimed at the target'}`,
       )
     })
   },

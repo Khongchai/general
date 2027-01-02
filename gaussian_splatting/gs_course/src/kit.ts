@@ -604,6 +604,15 @@ export class Space {
     return this
   }
 
+  private labelInside(from: Vec2, at: Vec2, text: string, color: string, anchor: 'start' | 'middle' | 'end'): string {
+    const { width } = this.camera
+    if (from[0] < 0 || from[0] > width) return label(at, text, color, anchor)
+    const wide = text.length * 8
+    const before = anchor === 'start' ? 0 : anchor === 'end' ? wide : wide / 2
+    const x = Math.max(before + 4, Math.min(width - (wide - before) - 4, at[0]))
+    return label([x, at[1]], text, color, anchor)
+  }
+
   arrow(a: Vec3, b: Vec3, color: string, text = '', width = 3, dash = ''): this {
     const [p, q] = [this.pixel(a), this.pixel(b)]
     if (!p || !q) return this
@@ -611,14 +620,14 @@ export class Space {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1])
     if (text && l > 4) {
       const u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]
-      this.out.push(label([q[0] + u[0] * 12, q[1] + u[1] * 14 + 5], text, color, u[0] > 0.35 ? 'start' : u[0] < -0.35 ? 'end' : 'middle'))
+      this.out.push(this.labelInside(p, [q[0] + u[0] * 12, q[1] + u[1] * 14 + 5], text, color, u[0] > 0.35 ? 'start' : u[0] < -0.35 ? 'end' : 'middle'))
     }
     return this
   }
 
   dot(p: Vec3, color: string, text = '', r = 5): this {
     const q = this.pixel(p)
-    if (q) this.out.push(`<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${r}" fill="${color}"/>${text ? label([q[0] + 10, q[1] - 8], text, color) : ''}`)
+    if (q) this.out.push(`<circle cx="${f(q[0])}" cy="${f(q[1])}" r="${r}" fill="${color}"/>${text ? this.labelInside(q, [q[0] + 10, q[1] - 8], text, color, 'start') : ''}`)
     return this
   }
 

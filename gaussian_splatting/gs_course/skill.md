@@ -54,6 +54,7 @@ Edit `gs_course.md`, then build. The build understands:
 - Boxed ASCII tables inside ```text fences. They become real tables. Keep them as ASCII, because the reader also reads the raw file.
 - Fences marked `ts` are highlighted and wrapped. Other fences are kept as drawn, unless they are wider than 92 columns.
 - `<details><summary>...</summary>` for answers. It is the only HTML allowed, and the build stops on any other.
+- A `> ` blockquote becomes a highlighted box. Keep it for the key idea of a section.
 - "episode 12" in running text becomes a link.
 
 If a reference solution changes, make the same change in `src/engine/`. Those files are copies, and the visuals run on them.
