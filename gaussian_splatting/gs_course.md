@@ -270,17 +270,83 @@ A **vector** is a list of numbers. In 3D it has three: `(x, y, z)`. We use vecto
 
 **Scaling** multiplies every number: `2 · (1, 2, 3) = (2, 4, 6)`. Same direction, twice as long.
 
-**Length** comes from Pythagoras applied twice: `|v| = √(x² + y² + z²)`.
+**Length** comes from Pythagoras, used twice. First walk x and y on the floor, which covers a diagonal. Then go up by z, at a right angle to that diagonal:
+
+```text
+floor:   diagonal² = x² + y²
+up:      length²   = diagonal² + z² = x² + y² + z²
+
+|v| = √(x² + y² + z²)
+```
 
 **Normalizing** divides a vector by its length. The result has length 1 and is called a **unit vector**. It's a pure direction. The direction from a camera to a blob is `normalize(blob − camera)`.
 
-**Dot product**: `a · b = aₓbₓ + a_yb_y + a_zb_z`. It is also equal to `|a| |b| cos θ`, where θ is the angle between them. Uses:
+**Dot product**: multiply matching numbers and add them up.
 
-- If both are unit vectors, `a · b = cos θ`, the *cosine* of the angle between the two directions, not the angle itself. To get the angle, undo the cosine: `θ = acos(a · b)`. For example, two identical directions give `a · b = 1`, and `acos(1) = 0°`.
-- If `u` is a unit vector, `a · u` is how far `a` reaches along `u`.
-- The sign tells you which side: positive means less than 90° apart, 0 means perpendicular, negative means more than 90° apart.
+```text
+a · b = aₓbₓ + a_yb_y + a_zb_z
+```
 
-**Cross product**: `a × b = (a_y b_z − a_z b_y, a_z bₓ − aₓ b_z, aₓ b_y − a_y bₓ)`. The result is perpendicular to both `a` and `b`, with length `|a| |b| sin θ`. With `(1,0,0) × (0,1,0) = (0,0,1)`, the direction follows the right-hand rule: point your right hand's fingers along `a`, curl them toward `b`, and the thumb points along `a × b`. Order matters: `b × a = −(a × b)`. We use it to build a camera's axes from its viewing direction.
+A vector dotted with itself is its length squared: `a · a = aₓ² + a_y² + a_z² = |a|²`.
+
+To see what it has to do with angles, compute the length of `a − b` in two ways.
+
+With the dot product, multiplying out as with ordinary numbers:
+
+```text
+|a − b|² = (a − b) · (a − b) = |a|² + |b|² − 2 (a · b)
+```
+
+With a drawing: turn the page so `a` lies along the x axis, and call the angle between them θ. Then `a = (|a|, 0)` and `b = (|b| cos θ, |b| sin θ)`, and Pythagoras gives:
+
+```text
+|a − b|² = (|a| − |b| cos θ)² + (|b| sin θ)²
+         = |a|² − 2 |a| |b| cos θ + |b|² (cos² θ + sin² θ)
+         = |a|² + |b|² − 2 |a| |b| cos θ          because cos² θ + sin² θ = 1
+```
+
+Both are the same length, so the last terms must match:
+
+```text
+a · b = |a| |b| cos θ
+```
+
+What follows from that:
+
+- If both are unit vectors, the lengths are 1 and only `a · b = cos θ` is left. That's the *cosine* of the angle, not the angle itself. To get the angle, undo the cosine: `θ = acos(a · b)`. For example, two identical directions give `a · b = 1`, and `acos(1) = 0°`.
+- If only `u` is a unit vector, `a · u = |a| cos θ`. In the right triangle with `a` as its long side, that's the side lying along `u`: how far `a` reaches along `u`.
+- Lengths are never negative, so the sign comes from `cos θ`: positive means less than 90° apart, 0 means perpendicular, negative means more than 90° apart.
+
+**Cross product**: we want a vector `n` perpendicular to both `a` and `b`. Perpendicular means the dot product is 0, so that's two equations:
+
+```text
+aₓ nₓ + a_y n_y + a_z n_z = 0
+bₓ nₓ + b_y n_y + b_z n_z = 0
+```
+
+Remove nₓ: multiply the first by bₓ, the second by aₓ, and subtract.
+
+```text
+(a_y bₓ − aₓ b_y) n_y + (a_z bₓ − aₓ b_z) n_z = 0
+```
+
+This holds if we pick `n_y = a_z bₓ − aₓ b_z` and `n_z = aₓ b_y − a_y bₓ`, because then the two parts cancel. Removing n_y in the same way gives `nₓ = a_y b_z − a_z b_y`. Together:
+
+```text
+a × b = (a_y b_z − a_z b_y,  a_z bₓ − aₓ b_z,  aₓ b_y − a_y bₓ)
+```
+
+Any multiple of this is perpendicular too. This one has length `|a| |b| sin θ`. Squaring and adding its three numbers, and rearranging, gives
+
+```text
+|a × b|² = |a|² |b|² − (a · b)²
+         = |a|² |b|² − |a|² |b|² cos² θ
+         = |a|² |b|² sin² θ
+```
+
+So the cross product of two parallel vectors has length 0: there's no single direction perpendicular to both.
+
+Two directions are perpendicular to `a` and `b`, one opposite to the other. Trying `(1,0,0) × (0,1,0)` in the formula gives `(0,0,1)`, which is the one the right-hand rule picks: point your right hand's fingers along `a`, curl them toward `b`, and the thumb points along `a × b`. Swapping a and b flips every sign in the formula, so `b × a = −(a × b)`. We use the cross product to build a camera's axes from its viewing direction.
 
 ### Where this shows up
 
@@ -341,9 +407,27 @@ A **matrix** is a grid of numbers. We mostly need 3×3 and 2×2. Write the entry
 | 3 4 | · | 6 | = | 3·5 + 4·6 | = | 39 |
 ```
 
-**A matrix is a transformation.** Multiply `(1, 0)` and you get the first column; `(0, 1)` gives the second column. So the columns tell you where the axes go, and every other vector follows along. A **scale matrix** has numbers only on the diagonal: `diag(2, 3)` stretches x by 2 and y by 3.
+**A matrix is a transformation.** See what it does to the two axes:
 
-**Matrix times matrix** means doing one transformation after the other. `(A B) v = A (B v)`: apply B first, then A. Entry `[r][c]` of `A B` is row r of A dotted with column c of B. Order matters: in general `A B ≠ B A`. Scaling then rotating is different from rotating then scaling.
+```text
+| 1 2 |   | 1 |   | 1·1 + 2·0 |   | 1 |
+| 3 4 | · | 0 | = | 3·1 + 4·0 | = | 3 |     the first column
+
+| 1 2 |   | 0 |   | 1·0 + 2·1 |   | 2 |
+| 3 4 | · | 1 | = | 3·0 + 4·1 | = | 4 |     the second column
+```
+
+So the columns tell you where the axes go. Every other vector is a mix of the two axes, and it becomes the same mix of the columns: `(5, 6)` is 5 of the first axis and 6 of the second, so it lands on `5·(1, 3) + 6·(2, 4) = (17, 39)`, as above. A **scale matrix** has numbers only on the diagonal: `diag(2, 3)` stretches x by 2 and y by 3.
+
+**Matrix times matrix** means doing one transformation after the other. We want a single matrix, written `A B`, that does B first and then A: `(A B) v = A (B v)`.
+
+Its columns are where the axes end up. B sends the first axis to B's first column, and then A moves that, so the first column of `A B` is A times B's first column. The same goes for the other columns. And A times a vector is each row of A dotted with that vector, so:
+
+```text
+entry [r][c] of A B  =  row r of A  ·  column c of B
+```
+
+Order matters: in general `A B ≠ B A`. Scaling then rotating is different from rotating then scaling.
 
 **Identity** `I` has 1s on the diagonal and 0 elsewhere. It changes nothing.
 
@@ -357,23 +441,34 @@ M = | 1  2  3 |        Mᵀ = | 1  4 |
 
 `M[0][2] = 3` moved to `Mᵀ[2][0] = 3`, and the 2×3 matrix became 3×2.
 
-A rule you'll use: `(A B)ᵀ = Bᵀ Aᵀ`, with the order reversed. For example:
+**Transposing a product.** What is `(A B)ᵀ`, in terms of `Aᵀ` and `Bᵀ`? Follow one number:
 
 ```text
-A = | 1  2 |    B = | 5  6 |    A B = | 19  22 |
-    | 3  4 |        | 7  8 |          | 43  50 |
+A = | 1  2 |    B = | 5  6 |    A B = | 19  22 |    (A B)ᵀ = | 19  43 |
+    | 3  4 |        | 7  8 |          | 43  50 |             | 22  50 |
+```
 
-(A B)ᵀ = | 19  43 |
-         | 22  50 |
+1. The 22 is the top row of A dotted with the right column of B: `(1, 2) · (6, 8) = 6 + 16`.
+2. In `(A B)ᵀ` it sits at the bottom left. So whichever product gives `(A B)ᵀ`, its left matrix needs one of those two lists as its bottom row, and its right matrix needs the other as its left column.
+3. `(6, 8)` was a column of B, so it's a row of `Bᵀ`, the bottom one. `(1, 2)` was a row of A, so it's a column of `Aᵀ`, the left one.
 
-Bᵀ Aᵀ  = | 5  7 | | 1  3 |  =  | 19  43 |    same
+```text
+Bᵀ = | 5  7 |                     Aᵀ = | 1  3 |
+     | 6  8 |  ← bottom row            | 2  4 |
+                                         ↑ left column
+```
+
+So `Bᵀ` goes on the left and `Aᵀ` on the right. The same happens to every other number, which gives the rule:
+
+```text
+(A B)ᵀ = Bᵀ Aᵀ
+
+Bᵀ Aᵀ  = | 5  7 | | 1  3 |  =  | 19  43 |    same as (A B)ᵀ
          | 6  8 | | 2  4 |     | 22  50 |
 
 Aᵀ Bᵀ  = | 1  3 | | 5  7 |  =  | 23  31 |    different
          | 2  4 | | 6  8 |     | 34  46 |
 ```
-
-The order flips because each number in `A B` is a row of A dotted with a column of B. Transposing turns B's columns into the rows of `Bᵀ`, and multiplication takes its rows from the matrix on the left, so `Bᵀ` goes first.
 
 **Symmetric**: `M = Mᵀ`. The numbers match across the diagonal from top left to bottom right:
 
@@ -385,22 +480,60 @@ symmetric          not symmetric
 
 The matrices that describe blob shapes (covariances, episode 7) are symmetric. Their off-diagonal numbers say how much two axes vary together, and "x with y" is the same as "y with x".
 
-A matrix times its own transpose is always symmetric, because `(A Aᵀ)ᵀ = (Aᵀ)ᵀ Aᵀ = A Aᵀ`:
+**A matrix times its own transpose.** A column of `Aᵀ` is a row of A, so every entry of `A Aᵀ` is a row of A dotted with a row of A:
 
 ```text
-A Aᵀ = | 1  2 | | 1  3 |  =  |  5  11 |
-       | 3  4 | | 2  4 |     | 11  25 |
+A = | 1  2 |  ← row 1       A Aᵀ = | row1·row1   row1·row2 |  =  |  5  11 |
+    | 3  4 |  ← row 2              | row2·row1   row2·row2 |     | 11  25 |
 ```
 
-**2×2 determinant**: for `[[a, b], [c, d]]`, `det = a d − b c`. It is the factor by which the matrix scales areas. `det = 0` means it squashes the plane flat onto a line, which can't be undone.
+The two mirrored entries are the same dot product in the other order, so they're equal. That makes `A Aᵀ` symmetric for any A.
 
-**2×2 inverse**: the matrix that undoes it, `M⁻¹ M = I`:
+The transpose rule says the same. Transpose it, and see whether it changes:
+
+```text
+(A Aᵀ)ᵀ = (Aᵀ)ᵀ Aᵀ       the product rule, with Aᵀ in the place of B
+        = A Aᵀ           transposing twice changes nothing
+```
+
+It came back unchanged, which is what symmetric means.
+
+**2×2 determinant**: by what factor does a matrix scale areas? Take `[[a, b], [c, d]]` and the unit square, which has area 1. Its edges land on the columns `(a, c)` and `(b, d)`, so it becomes a parallelogram. Draw a box of width `a + b` and height `c + d` around it. The parts of the box outside the parallelogram are two triangles with sides a and c, two triangles with sides b and d, and two b by c rectangles:
+
+```text
+box                (a + b)(c + d) = ac + ad + bc + bd
+triangles a, c     2 · ½ac = ac
+triangles b, d     2 · ½bd = bd
+rectangles         2bc
+
+what's left        ac + ad + bc + bd − ac − bd − 2bc = ad − bc
+```
+
+So `det = a d − b c`. The drawing assumes positive numbers, but the formula works for all. A negative result means the shape was also mirrored. `det = 0` means the matrix squashes the plane flat onto a line (or a point), which can't be undone.
+
+**2×2 inverse**: the matrix that undoes it, `M⁻¹ M = I`. Undoing means: given the output `(p, q)`, find the input `(x, y)`.
+
+```text
+a x + b y = p
+c x + d y = q
+```
+
+To get x, multiply the first line by d, the second by b, and subtract, which removes y. To get y, multiply the second by a, the first by c, and subtract:
+
+```text
+(ad − bc) x =  d p − b q
+(ad − bc) y = −c p + a q
+```
+
+Divide both by `ad − bc` and read off the numbers in front of p and q:
 
 ```
 | a b |⁻¹       1     |  d  −b |
 | c d |    = ───────── | −c   a |
               a d − b c
 ```
+
+The division is by the determinant, so a matrix with `det = 0` has no inverse.
 
 ### Exercises
 
@@ -429,18 +562,25 @@ A Aᵀ = | 1  2 | | 1  3 |  =  |  5  11 |
 
 ### 2D rotation
 
-Rotating `(1, 0)` by angle θ counterclockwise gives `(cos θ, sin θ)`: that's the definition of cos and sin on the unit circle. Rotating `(0, 1)` gives `(−sin θ, cos θ)`. Those are the two columns:
+Rotating `(1, 0)` by angle θ counterclockwise gives `(cos θ, sin θ)`: that's the definition of cos and sin on the unit circle. The vector `(0, 1)` starts 90° further along, so it lands 90° further along too. Turning any `(x, y)` by 90° gives `(−y, x)`, so that's `(−sin θ, cos θ)`. The columns of a matrix are where the axes land:
 
 ```
 R(θ) = | cos θ  −sin θ |
        | sin θ   cos θ |
 ```
 
-Properties of every rotation matrix:
+A rotation doesn't change lengths or angles. The axes start with length 1 and perpendicular, so the columns have length 1 and are perpendicular too.
 
-- columns have length 1 and are perpendicular to each other,
-- `Rᵀ R = I`, so **the inverse of a rotation is its transpose**. Rotating back by θ is `R(−θ) = R(θ)ᵀ`,
-- `det = cos² θ + sin² θ = 1`: areas don't change.
+That tells us what `Rᵀ R` is. The rows of `Rᵀ` are the columns of R, so each entry is a column of R dotted with a column of R:
+
+```text
+Rᵀ R = | col1·col1   col1·col2 |  =  | 1  0 |  =  I
+       | col2·col1   col2·col2 |     | 0  1 |
+```
+
+A unit vector dotted with itself is 1, and perpendicular vectors give 0. The inverse is whatever gives `I` when multiplied with R, so **the inverse of a rotation is its transpose**. For 2D, that means rotating back by θ is `R(−θ) = R(θ)ᵀ`.
+
+And `det = cos θ · cos θ − (−sin θ) · sin θ = cos² θ + sin² θ = 1`: areas don't change.
 
 ### 3D rotation
 
@@ -452,7 +592,7 @@ Rotation around the z axis is the 2D rotation applied to x and y, leaving z alon
 |   0       0    1 |
 ```
 
-Any 3D rotation is a 3×3 matrix with the same properties: perpendicular unit columns, `Rᵀ R = I`, `det = 1`.
+Any 3D rotation also keeps lengths and angles. So the argument above holds for it too: perpendicular unit columns, `Rᵀ R = I`, and `det = 1` (in 3D, the factor for volumes).
 
 ### Why scenes store quaternions
 
@@ -464,7 +604,13 @@ A **quaternion** stores a rotation as 4 numbers `(w, x, y, z)`. For a rotation b
 q = (cos(θ/2), sin(θ/2)·aₓ, sin(θ/2)·a_y, sin(θ/2)·a_z)
 ```
 
-That has length 1. The useful property: **any 4 numbers, divided by their length, are a valid rotation.** So training can nudge them freely, and the renderer normalizes before use. The `.ply` file stores them unnormalized, `w` first (`rot_0` is w).
+Its length is 1, because `a` has length 1:
+
+```text
+cos²(θ/2) + sin²(θ/2) · (aₓ² + a_y² + a_z²) = cos²(θ/2) + sin²(θ/2) = 1
+```
+
+It works in the other direction too. Take any 4 numbers of length 1. Then w is between −1 and 1, so there's an angle with `cos(θ/2) = w`. The length left over for `(x, y, z)` is `√(1 − w²) = sin(θ/2)`, and its direction is the axis. So **any 4 numbers, divided by their length, are a valid rotation** (except all zeros). Training can nudge them freely, and the renderer normalizes before use. The `.ply` file stores them unnormalized, `w` first (`rot_0` is w).
 
 From a unit quaternion to a rotation matrix:
 
@@ -474,7 +620,41 @@ From a unit quaternion to a rotation matrix:
 | 2(xz − wy)       2(yz + wx)       1 − 2(x² + y²) |
 ```
 
-You don't need to derive this. You'll check it numerically in episode 16. Two facts worth knowing: `(1, 0, 0, 0)` is "no rotation", and `q` and `−q` give the same rotation.
+Two things you can read off this matrix. With `(1, 0, 0, 0)` every x, y, z term vanishes and `I` is left: no rotation. And every term multiplies two of the four numbers, so flipping all four signs changes nothing: `q` and `−q` give the same rotation.
+
+<details>
+<summary>Optional: where this matrix comes from</summary>
+
+You can skip this. Nothing later depends on it, and you'll check the matrix numerically in episode 16.
+
+**Step 1: rotate any vector `v` around a unit axis `a` by θ.** Split v into two parts. The part along the axis is `(a · v) a`, and it doesn't move. The rest, `v − (a · v) a`, is perpendicular to the axis and turns in a flat circle. A 2D rotation needs a second direction in that circle, at 90° to the first and equally long. That's `a × v`. So:
+
+```text
+v' = (a · v) a + cos θ · (v − (a · v) a) + sin θ · (a × v)
+   = cos θ · v + sin θ · (a × v) + (1 − cos θ)(a · v) a
+```
+
+This is Rodrigues' formula.
+
+**Step 2: put in the quaternion.** Write `w = cos(θ/2)` and `n = (x, y, z) = sin(θ/2) · a`. Use `sin θ = 2 sin(θ/2) cos(θ/2)` and `cos θ = 1 − 2 sin²(θ/2)`:
+
+```text
+v' = (1 − 2(x² + y² + z²)) v + 2w (n × v) + 2 (n · v) n
+```
+
+**Step 3: read off the columns.** The first column is where `(1, 0, 0)` goes. There, `n × v = (0, z, −y)` and `n · v = x`:
+
+```text
+first:   1 − 2(x² + y² + z²) + 2x² = 1 − 2(y² + z²)
+second:  2wz + 2xy                 = 2(xy + wz)
+third:   −2wy + 2xz                = 2(xz − wy)
+```
+
+`(0, 1, 0)` and `(0, 0, 1)` give the other two columns.
+
+This takes the half angle `θ/2` as given. It comes from how quaternions are multiplied, which this course doesn't cover.
+
+</details>
 
 ### Exercises
 
@@ -513,12 +693,35 @@ You don't need to derive this. You'll check it numerically in episode 16. Two fa
 A camera pose is a rotation `R` and a translation `t`:
 
 ```
-p_cam = R · p_world + t
+point_from_camera = R · point_in_world + t
 ```
 
-The rows of `R` are the camera's right, down and forward axes written in world coordinates. Multiplying by R takes the dot product with each, which gives "how far right", "how far down", "how far forward". The camera's position in the world is `c = −Rᵀ t`, so `t = −R c`.
+Both names are the same physical point, such as a blob's center. `point_in_world` is its position in world coordinates. `point_from_camera` is how far right, down and ahead of the camera it is. The camera's own position is called `eye`, and it's hidden inside `t`.
 
-To aim a camera at a point (**look-at**):
+The same equation, in a form that's easier to read:
+
+```
+point_from_camera = R · (point_in_world − eye)
+```
+
+First subtract the eye, which gives the arrow from the camera to the point in world directions. Then `R` re-measures that arrow along the camera's own directions. Multiplying it out gives `R · point_in_world − R · eye`, so `t = −R · eye`. The code uses the `+ t` form because `t` is the same for every point and only has to be worked out once.
+
+The rows of `R` are the camera's right, down and forward axes written in world coordinates. Multiplying by R takes the dot product with each, which gives "how far right", "how far down", "how far forward".
+
+Camera files often give you only `R` and `t`. To find where the camera was, start from `t = −R · eye` and solve for `eye`:
+
+```
+t       = −R · eye
+Rᵀ · t  = −Rᵀ · R · eye       multiply both sides by Rᵀ, on the left
+Rᵀ · t  = −eye                Rᵀ · R = I, because R is a rotation
+eye     = −Rᵀ · t             flip the sign on both sides
+```
+
+To aim a camera at a point (**look-at**), we need the three rows of `R`:
+
+1. **forward** has to point from the camera to the target. That arrow is `target − eye`, and normalizing makes it a unit vector.
+2. **right** has to be at 90° to forward. It should also be level, so the picture isn't tilted, which means at 90° to the world's `up`. The cross product gives a vector perpendicular to both. Its length is less than 1 unless forward and up are perpendicular, so normalize it.
+3. **down** has to be at 90° to both of those: another cross product. Forward and right are perpendicular unit vectors, so its length is already 1.
 
 ```
 forward = normalize(target − eye)
@@ -528,21 +731,43 @@ R rows  = right, down, forward
 t       = −R · eye
 ```
 
+This puts the target in the center of the picture: right and down are perpendicular to `target − eye`, so the target is 0 to the right, 0 down, and straight ahead.
+
 `up` is the world direction you want to appear upward in the image. Scenes from different tools use different "up" directions, so when a render comes out upside down, flip `up`.
 
 ### From camera to pixels: the pinhole model
 
-A point at camera coordinates `(x, y, z)` lands on the image at
+Draw the camera from the side. The camera is at the left, the image plane is at distance f, and a point is at distance z and height y. The line from the camera to the point crosses the image plane at height h:
+
+```text
+                                * point
+                         .      |
+                   .            | y
+            * h                 |
+camera------+-------------------+
+     |--f---|
+     |------------ z -----------|
+```
+
+The small triangle (sides f and h) and the big one (sides z and y) have the same angles, so their sides have the same ratio:
+
+```text
+h / f = y / z        so  h = f · y / z
+```
+
+Dividing by z is why farther things look smaller. The same drawing from above gives `f · x / z` for the horizontal direction. These are measured from the image center, and pixels are counted from the top left corner, so add the center's position `(c_x, c_y)`:
 
 ```
 u = f_x · x / z + c_x
 v = f_y · y / z + c_y
 ```
 
-Why: draw the camera from the side. A point at height y and distance z makes a triangle with the camera. The image plane sits at distance f, and similar triangles give `v_offset / f = y / z`. Dividing by z is why farther things look smaller.
-
-- `f_x`, `f_y` are the **focal length in pixels**. From the vertical field of view (the angle from the top edge of the image to the bottom edge): `f_y = (height / 2) / tan(fov_y / 2)`. That follows from the right triangle formed by the camera, the image center and the top edge.
 - `c_x`, `c_y` is the **principal point**, usually the image center.
+- `f_x`, `f_y` are the **focal length in pixels**. To get it from the vertical field of view (the angle from the top edge of the image to the bottom edge), look at the top edge in the same drawing. It's `height / 2` from the center, and the line to it makes an angle of half the field of view. In that right triangle:
+
+```text
+tan(fov_y / 2) = (height / 2) / f_y        so  f_y = (height / 2) / tan(fov_y / 2)
+```
 
 These four numbers are the **intrinsics**. `R` and `t` are the **extrinsics**. A point with `z ≤ 0` is behind the camera. Renderers skip anything closer than a small distance (0.2 in the original code).
 
@@ -559,7 +784,7 @@ Graphics libraries often combine all of this into one 4×4 matrix using **homoge
 <summary>Answers</summary>
 
 1. forward `(0, 0, −1)`. right `= (0,0,−1) × (0,1,0) = (0·0 − (−1)·1, (−1)·0 − 0·0, 0·1 − 0·0) = (1, 0, 0)`. down `= (0,0,−1) × (1,0,0) = (0, −1, 0)`. `R` rows: `(1,0,0), (0,−1,0), (0,0,−1)`. `t = −R·(0,0,5) = −(0, 0, −5) = (0, 0, 5)`.
-2. `f_y = 24 / tan 30° ≈ 41.57`. The origin: `p_cam = (0, 0, 5)`, lands at `(32, 24)`, the center. `(0, 1, 0)`: `p_cam = (0, −1, 0) + (0, 0, 5) = (0, −1, 5)`, `v = 41.57 · (−0.2) + 24 ≈ 15.7`: above the center, as world "up" should be.
+2. `f_y = 24 / tan 30° ≈ 41.57`. The origin: `point_from_camera = (0, 0, 5)`, lands at `(32, 24)`, the center. `(0, 1, 0)`: `point_from_camera = (0, −1, 0) + (0, 0, 5) = (0, −1, 5)`, `v = 41.57 · (−0.2) + 24 ≈ 15.7`: above the center, as world "up" should be.
 3. `v = 41.57 · 2.887 / 5 + 24 ≈ 48`: the bottom edge. `2.887 = 5 · tan 30°`, exactly half the field of view.
 4. The nearer one is twice as big (in width and height), since size divides by z.
 
@@ -573,11 +798,13 @@ Graphics libraries often combine all of this into one 4×4 matrix using **homoge
 
 ### 1D
 
+We want a function that is 1 at the center, falls off the same way on both sides, and fades to 0 without a sharp edge. `x²` is the same on both sides and grows outward, and `exp(−something)` is 1 at 0 and fades toward 0 as the something grows. Put together that's `exp(−x²)`. To control the width, divide x by a size σ, and by convention add a factor ½:
+
 ```
-g(x) = exp(−x² / (2σ²))
+g(x) = exp(−½ (x/σ)²) = exp(−x² / (2σ²))
 ```
 
-It's 1 at `x = 0` and falls off symmetrically. **σ** (sigma, the standard deviation) sets the width:
+**σ** (sigma) is called the standard deviation. At different distances:
 
 ```text
 +----+------------------+
@@ -596,31 +823,60 @@ Statistics books divide by `σ√(2π)` so the area under the curve is 1. Splatt
 
 ### 2D, round and stretched
 
-Round: `exp(−(dx² + dy²) / (2σ²))` with `(dx, dy)` the offset from the center.
+Write `(dx, dy)` for the offset from the center.
 
-Stretched along the axes: `exp(−½ (dx²/σₓ² + dy²/σ_y²))`. Points with the same value form ellipses, wider in the direction with the bigger σ.
+Round: use the distance from the center in place of x. By Pythagoras its square is `dx² + dy²`, so `exp(−(dx² + dy²) / (2σ²))`.
+
+Stretched along the axes: give each axis its own σ: `exp(−½ (dx²/σₓ² + dy²/σ_y²))`. Points with the same value form ellipses, wider in the direction with the bigger σ.
 
 Rotated by θ: rotate the offset back into the blob's own axes first, then use the stretched formula.
 
 ### The matrix form
 
-All of these are one formula:
+The rotated case can be written with one matrix. Call the offset `d = (dx, dy)`. Rotating it back is multiplying by the inverse of `R = R(θ)`, which is `Rᵀ`. So in the blob's own axes the offset is `e = Rᵀ d`, and the stretched formula needs `eₓ²/σₓ² + e_y²/σ_y²`. As a matrix product, with `D = diag(1/σₓ², 1/σ_y²)`:
+
+```text
+eₓ²/σₓ² + e_y²/σ_y² = eᵀ D e
+                    = (Rᵀ d)ᵀ D (Rᵀ d)
+                    = dᵀ (R D Rᵀ) d            because (Rᵀ d)ᵀ = dᵀ R
+```
+
+(`eᵀ` is e written as a row, so `eᵀ D e` is e dotted with `D e`.)
+
+So everything about the blob's shape is in the matrix `R D Rᵀ`. The 3DGS code calls it the **conic**. Its inverse is called the **covariance matrix**, Σ:
+
+```text
+conic = Σ⁻¹ = R · diag(1/σₓ², 1/σ_y²) · Rᵀ
+        Σ   = R · diag(σₓ², σ_y²) · Rᵀ
+```
+
+To check that these undo each other, multiply them. In the middle `Rᵀ R = I` disappears, the two diagonal matrices cancel, and `R Rᵀ = I` is left. Both are symmetric.
+
+With that, round, stretched and rotated blobs are all one formula:
 
 ```
 g(d) = exp(−½ · dᵀ Σ⁻¹ d)
 ```
 
-- `Σ` is the **covariance matrix**, a symmetric 2×2 matrix. For a blob with sizes σₓ, σ_y rotated by θ: `Σ = R(θ) · diag(σₓ², σ_y²) · R(θ)ᵀ`.
-- `Σ⁻¹` is its inverse. The 3DGS code calls it the **conic**. Since `R⁻¹ = Rᵀ`, it is `R(θ) · diag(1/σₓ², 1/σ_y²) · R(θ)ᵀ`.
-- `dᵀ M d` for `M = [[A, B], [B, C]]` is `A dx² + 2B dx dy + C dy²`.
+**Written out in numbers.** Call the conic's entries `[[A, B], [B, C]]`. Then
 
-So the exponent ("power" in the code) is
+```text
+dᵀ · conic · d = dx (A dx + B dy) + dy (B dx + C dy)
+               = A dx² + 2B dx dy + C dy²
+```
+
+Multiply by −½ to get the exponent ("power" in the code):
 
 ```
 power = −½ (A dx² + C dy²) − B dx dy
 ```
 
-Multiplying out `R diag(u, v) Rᵀ` with `u = 1/σₓ²`, `v = 1/σ_y²`, `c = cos θ`, `s = sin θ`:
+To get A, B and C, multiply out `R D Rᵀ` with `u = 1/σₓ²`, `v = 1/σ_y²`, `c = cos θ`, `s = sin θ`:
+
+```text
+R D Rᵀ = | c  −s | | u  0 | |  c  s |  =  | u c  −v s | |  c  s |
+         | s   c | | 0  v | | −s  c |     | u s   v c | | −s  c |
+```
 
 ```
 A = u c² + v s²
@@ -632,16 +888,33 @@ Episode 19 takes derivatives of these.
 
 ### Going backward: how big is a given Σ?
 
-The projection step (episode 8) produces a Σ directly, not σₓ, σ_y and θ. To size the splat we need its longest axis. The variances along a symmetric matrix's own axes are its **eigenvalues**. For a symmetric 2×2 matrix `[[a, b], [b, c]]`:
+The projection step (episode 8) produces a Σ directly, not σₓ, σ_y and θ. To size the splat we need its longest axis, which means finding σₓ² and σ_y² from the entries of Σ.
+
+Look at what `Σ = R · diag(σₓ², σ_y²) · Rᵀ` does to the blob's own x axis, which is the first column of R. `Rᵀ` turns it back to `(1, 0)`, the diagonal matrix multiplies it by σₓ², and R turns it forward again. So Σ only stretches it, by σₓ²:
+
+```text
+Σ · axis = λ · axis        with λ = σₓ²
+```
+
+The other axis does the same with σ_y². A factor λ like this is called an **eigenvalue** of the matrix, and the direction an **eigenvector**. So the variances we want are the eigenvalues of Σ.
+
+To find them for `Σ = [[a, b], [b, c]]`, move everything to one side: `(Σ − λ I) · axis = 0`. The matrix `Σ − λ I` sends a nonzero vector to 0, so it squashes the plane flat, and its determinant is 0:
+
+```text
+(a − λ)(c − λ) − b² = 0
+λ² − (a + c) λ + (ac − b²) = 0
+λ² − 2 mid λ + det = 0               with mid = (a + c) / 2,  det = ac − b²
+```
+
+The quadratic formula gives both:
 
 ```
-mid = (a + c) / 2
 λ = mid ± √(mid² − det)
 ```
 
 The longest axis has σ = √λ_max, so the splat's radius is about `3 √λ_max`.
 
-Not every symmetric matrix is a valid covariance: both eigenvalues must be positive. For 2×2 that means `a > 0` and `det > 0`.
+Not every symmetric matrix is a valid covariance: both eigenvalues are variances, so they must be positive. From the formula, the two eigenvalues multiply to `det` and add up to `a + c`. They have the same sign when `det > 0`, and that sign is positive when `a + c > 0`. If `det > 0` then `ac > b² ≥ 0`, so a and c have the same sign and checking a is enough: `a > 0` and `det > 0`.
 
 ### Exercises
 
@@ -668,27 +941,43 @@ Not every symmetric matrix is a valid covariance: both eigenvalues must be posit
 
 ### The 3D covariance
 
-Same idea as 2D, with three axes:
+Same as in 2D, with three axes: `Σ = R · diag(s₁², s₂², s₃²) · Rᵀ`, with R from the quaternion.
+
+Write `S = diag(s₁, s₂, s₃)`. Multiplying a diagonal matrix by itself squares its numbers, and a diagonal matrix is its own transpose, so the middle part is `S Sᵀ`:
 
 ```
-Σ = R S Sᵀ Rᵀ          S = diag(s₁, s₂, s₃),  R from the quaternion
+Σ = R S Sᵀ Rᵀ
 ```
 
-Read right to left: stretch a unit sphere by S, then rotate by R. Writing `M = R S`, `Σ = M Mᵀ`.
+Now group it in two halves. By the transpose rule, `Sᵀ Rᵀ = (R S)ᵀ`. So with `M = R S`:
+
+```text
+Σ = (R S)(R S)ᵀ = M Mᵀ
+```
+
+M has a meaning of its own: it turns a round blob of size 1 into this one, by stretching with S and then rotating with R. So the covariance of a round blob transformed by M is `M Mᵀ`.
 
 Why store scale and rotation instead of the 6 independent numbers of Σ? Because any scale and rotation give a valid Σ, whatever training does to them. Scales are stored as logarithms and passed through `exp`, so they stay positive too.
 
 ### Transforming a Gaussian
 
-If every point is moved by a matrix, `p' = A p`, the covariance becomes
+Move every point by a matrix, `p' = A p`. What is the new covariance?
+
+The blob was a round one transformed by M. Now it's transformed by M and then by A, which is the single matrix `A M`. So:
+
+```text
+Σ' = (A M)(A M)ᵀ
+   = A M Mᵀ Aᵀ           transpose rule
+   = A Σ Aᵀ              because M Mᵀ = Σ
+```
 
 ```
 Σ' = A Σ Aᵀ
 ```
 
-In 1D: multiplying every x by a multiplies the spread σ by a, so the variance by a². With matrices, "a²" becomes "A on the left and Aᵀ on the right".
+In 1D this says: multiplying every x by a multiplies the spread σ by a, so the variance by a².
 
-World to camera is `p_cam = W p + t` (W is the camera's R). The shift t moves the blob without changing its shape, so `Σ_cam = W Σ Wᵀ`.
+World to camera is `point_from_camera = W p + t` (W is the camera's R). The shift t moves the blob without changing its shape, so `Σ_cam = W Σ Wᵀ`.
 
 ### Projection isn't a matrix, so approximate it with one
 
@@ -696,7 +985,7 @@ Perspective divides by z, which no matrix does. A Gaussian pushed through it isn
 
 **Partial derivatives.** For a function of several variables, the partial derivative with respect to one of them treats the others as constants. For `u(x, y, z) = f_x · x / z`:
 
-- `∂u/∂x = f_x / z` (z is a constant, so this is like the derivative of `k·x`),
+- `∂u/∂x = f_x / z` (z is a constant, so this is `k·x` with `k = f_x / z`, and its derivative is k),
 - `∂u/∂y = 0`,
 - `∂u/∂z = −f_x · x / z²` (x is a constant, and `d(1/z)/dz = −1/z²`).
 
@@ -709,7 +998,11 @@ J = | f_x/z    0      −f_x·x/z² |
 
 It means: move a tiny bit `(dx, dy, dz)` away from the blob's center, and the pixel moves by about `J · (dx, dy, dz)`.
 
-Putting it together:
+Putting it together: an offset from the blob's center is first multiplied by W (world to camera), then by J (camera to pixels). That's the single matrix `J W`, so use the rule above with `A = J W`:
+
+```text
+Σ_2D = (J W) Σ (J W)ᵀ
+```
 
 ```
 Σ_2D = J W Σ Wᵀ Jᵀ
@@ -759,7 +1052,7 @@ At pixel p, a splat contributes with
 
 The original code caps α at 0.99, so nothing is completely solid (this keeps later divisions safe), and skips any α below 1/255, which can't change an 8-bit pixel.
 
-Sort the splats by depth (the z of their center in camera coordinates) and walk them nearest first. Keep a **transmittance** T: the fraction of light from behind that still gets through.
+Sort the splats by depth (the z of their center in camera coordinates) and walk them nearest first. A splat with opacity α covers a fraction α of what's behind it and lets `1 − α` through. Keep a **transmittance** T: the fraction of light from behind that still gets through everything so far. It starts at 1, and each splat multiplies it by its `1 − α`. A splat's color reaches you only through the splats in front of it, so it counts for `α · T`.
 
 ```
 color = 0, T = 1
@@ -773,7 +1066,14 @@ As a formula: `C = Σᵢ cᵢ αᵢ Tᵢ + T_final · background`, with `Tᵢ = 
 
 Going front to back means you can stop once T is tiny: the original code stops at T < 0.0001.
 
-This is the same "over" compositing that image editors and CSS opacity use. Going back to front with `C = c·α + (1 − α)·C_behind` gives the same result.
+This is the same "over" compositing that image editors and CSS opacity use. You can also go back to front with `C = c·α + (1 − α)·C_behind`. For two splats, put the back one's result into the front one:
+
+```text
+C = c₁α₁ + (1 − α₁) · (c₂α₂ + (1 − α₂) · background)
+  = c₁α₁ + (1 − α₁) c₂α₂ + (1 − α₁)(1 − α₂) · background
+```
+
+Those are exactly `α₁T₁`, `α₂T₂` and `T_final` from the formula above, so the result is the same.
 
 Sorting by the center's depth is an approximation: two large splats that cut through each other are always drawn one entirely in front of the other. When the camera moves and their order flips, you can sometimes see a sudden change ("popping").
 
@@ -831,7 +1131,17 @@ C0 = 0.28209479177387814
 C1 = 0.4886025119029199
 ```
 
-The `0.5` means stored zeros give middle gray. To store an RGB color `c` as degree 0 only: `sh₀ = (c − 0.5) / C0`. Episode 21 lists the degree 2 and 3 terms.
+**Where C0 and C1 come from.** Spherical harmonics are scaled by convention so that the square of each function, summed over the whole unit sphere, is 1. The sphere has area 4π.
+
+```text
+Degree 0 is a constant:    C0² · 4π = 1               so  C0 = √(1 / 4π) ≈ 0.2821
+Degree 1 is C1 · y:        C1² · (average y²) · 4π = 1
+                           C1² · (1/3) · 4π = 1       so  C1 = √(3 / 4π) ≈ 0.4886
+```
+
+The average of y² is 1/3 because `x² + y² + z² = 1` everywhere on the sphere and the three axes are equivalent. The minus signs are part of the same convention, and have no effect on what can be learned, since the coefficients can be negative.
+
+The `0.5` means stored zeros give middle gray. With degree 0 only, `c = 0.5 + C0 · sh₀`. Solve for sh₀ to store an RGB color `c`: `sh₀ = (c − 0.5) / C0`. Episode 21 lists the degree 2 and 3 terms.
 
 Training starts with degree 0 and adds a degree every 1000 steps, so the broad color settles before the direction-dependent detail. This course's trainer uses degree 0 only; its viewer handles all four degrees.
 
@@ -862,12 +1172,17 @@ Training minimizes one number, the **loss**. This course uses the mean squared e
 
 ```
 L = (1/N) Σ (renderedᵢ − photoᵢ)²     over all N pixel channels
+```
+
+How does L change when one pixel channel changes? Only one term of the sum contains `renderedᵢ`, so the others have derivative 0. The derivative of `(r − p)²` with respect to r is `2(r − p)`, and the 1/N stays in front:
+
+```
 ∂L/∂renderedᵢ = 2 (renderedᵢ − photoᵢ) / N
 ```
 
 ### Gradient descent in 1D
 
-`L′(w)` is the slope. Moving w against the slope lowers L:
+`L′(w)` is the slope. If it's positive, L goes up as w goes up, so w should go down. If it's negative, w should go up. Either way, move w against the sign of the slope, and further when the slope is steeper:
 
 ```
 w ← w − lr · L′(w)
@@ -881,7 +1196,7 @@ With many parameters, the **gradient** is the list of partial derivatives `∂L/
 
 ### The chain rule
 
-If L depends on y and y depends on w:
+Say L depends on y, and y depends on w. Nudge w by a tiny `dw`. Then y changes by `dy = (dy/dw) · dw`, and that changes L by `dL = (dL/dy) · dy`. Put the first into the second and divide by dw:
 
 ```
 dL/dw = dL/dy · dy/dw
@@ -907,27 +1222,60 @@ The stored ("raw") numbers can be anything. Functions turn them into valid value
 +----------+-----------------------------------+------------------+----------------+
 ```
 
-Why not store opacity directly and clamp it to [0, 1]? When clamped, the derivative is 0, and a blob stuck at the limit can never learn its way back. The sigmoid always has a nonzero slope. Its inverse, `logit(p) = ln(p / (1 − p))`, converts an opacity to its stored form: the `.ply` file stores `logit(opacity)` and `ln(scale)`.
+Why not store opacity directly and clamp it to [0, 1]? When clamped, the derivative is 0, and a blob stuck at the limit can never learn its way back. The sigmoid always has a nonzero slope.
+
+**The sigmoid's derivative.** Write it as `σ = 1 / k` with `k = 1 + e^(−w)`. The derivative of `1/k` is `−1/k²`, and `dk/dw = −e^(−w)`, so by the chain rule:
+
+```text
+dσ/dw = e^(−w) / k²
+      = (1/k) · (e^(−w) / k)
+      = σ · (1 − σ)                 because 1 − 1/k = (k − 1)/k = e^(−w)/k
+```
+
+**The sigmoid's inverse** converts an opacity p to its stored form. Solve `p = 1 / (1 + e^(−w))` for w:
+
+```text
+1/p         = 1 + e^(−w)
+(1 − p) / p = e^(−w)
+w           = ln(p / (1 − p))       take the logarithm and flip the sign
+```
+
+It's called `logit(p)`. The `.ply` file stores `logit(opacity)` and `ln(scale)`.
 
 ### Checking a derivative numerically
+
+A derivative is a slope, so you can measure it: change w a little and see how much L changes. Compare two ways on `L(w) = w³`, where the exact answer is `3w²`:
+
+```text
+one-sided:  (L(w + h) − L(w)) / h            = 3w² + 3wh + h²
+central:    (L(w + h) − L(w − h)) / (2h)     = 3w² + h²
+```
+
+Going the same distance to both sides cancels the `3wh` part. What's left is an error of about h², much smaller when h is tiny. The same cancellation happens for any smooth function, so use the **central difference**:
 
 ```
 L′(w) ≈ (L(w + h) − L(w − h)) / (2h)        h ≈ 10⁻⁶
 ```
 
-This **central difference** is accurate to roughly h², much better than `(L(w + h) − L(w)) / h`. It's too slow for training (two full renders per parameter), but it's how you check hand-written derivatives. Compare with the **relative error** `|a − b| / (|a| + |b|)`. Below 10⁻⁵ means they agree.
+It's too slow for training (two full renders per parameter), but it's how you check hand-written derivatives. Compare with the **relative error** `|a − b| / (|a| + |b|)`. Below 10⁻⁵ means they agree.
 
 ### Adam
 
-The gradient for a position might be 1000 times larger than the gradient for a color, so one learning rate can't suit both. **Adam** keeps, for every parameter, a running average of its gradient (`m`) and of its squared gradient (`v`), and steps by
+The gradient for a position might be 1000 times larger than the gradient for a color, so one learning rate can't suit both. **Adam** keeps two running averages for every parameter, updated from its gradient g at every step:
 
 ```
-w ← w − lr · m̂ / (√v̂ + ε)
-m = 0.9·m + 0.1·g          v = 0.999·v + 0.001·g²
+m = 0.9·m + 0.1·g            average gradient
+v = 0.999·v + 0.001·g²       average squared gradient
+```
+
+`√v` is the gradient's typical size, whatever its sign. So `m / √v` is about ±1 when the gradient keeps pointing the same way, and smaller when it flips around, because then the positive and negative gradients cancel in m but not in v. Stepping by `lr · m / √v` moves each parameter by roughly `lr` per step in its own units, whatever the size of its gradient. That makes learning rates readable: "positions move about 0.2 pixels per step".
+
+One correction is needed. Both averages start at 0, so they're too small at first. With a constant gradient g, m is `0.1·g` after one step, `0.19·g` after two, and `(1 − 0.9ᵗ)·g` after t. Dividing by `1 − 0.9ᵗ` gives g back. The same goes for v with 0.999. The full step, with a tiny ε so it never divides by 0:
+
+```
 m̂ = m / (1 − 0.9ᵗ)         v̂ = v / (1 − 0.999ᵗ)       t = step count
+w ← w − lr · m̂ / (√v̂ + ε)
 ```
-
-`m / √v` is about ±1 when the gradient keeps pointing the same way and smaller when it flips around. So each parameter moves roughly `lr` per step in its own units, whatever the size of its gradient. That makes learning rates readable: "positions move about 0.2 pixels per step". The `1 − 0.9ᵗ` terms correct for m and v starting at 0.
 
 ### Exercises
 
@@ -958,7 +1306,7 @@ m̂ = m / (1 − 0.9ᵗ)         v̂ = v / (1 − 0.999ᵗ)       t = step count
 
 `C = Σᵢ cᵢ αᵢ Tᵢ + T_final · bg`, with `Tᵢ` the product of `(1 − αⱼ)` for the splats in front of i.
 
-- **With respect to color**: `∂C/∂cᵢ = αᵢ Tᵢ`.
+- **With respect to color**: cᵢ appears in one term only, `cᵢ αᵢ Tᵢ`, multiplied by `αᵢ Tᵢ`. So `∂C/∂cᵢ = αᵢ Tᵢ`.
 - **With respect to αᵢ**: αᵢ appears in its own term, `cᵢ αᵢ Tᵢ`, and as a factor `(1 − αᵢ)` in the T of every splat behind it and in `T_final`. Call `Sᵢ` the sum of all terms after i, background included. Each contains `(1 − αᵢ)` once, so its derivative with respect to αᵢ is `−Sᵢ / (1 − αᵢ)`. Together:
 
 ```
@@ -982,13 +1330,24 @@ The 0.99 cap on α is what keeps `1 − αᵢ` away from 0.
 
 `α = o · G`, `G = exp(power)`, `power = −½(A dx² + C dy²) − B dx dy`, with `dx = pₓ − mₓ` the pixel minus the splat center.
 
+α is o times G, so its derivative with respect to o is the other factor, G. The derivative of `exp` is itself, so G's derivative with respect to power is G. And A, B and C each appear once in power, so their derivatives are whatever they're multiplied by:
+
 ```
 ∂α/∂o = G                 ∂α/∂power = o · G
 ∂power/∂A = −½ dx²        ∂power/∂B = −dx dy        ∂power/∂C = −½ dy²
-∂power/∂mₓ = A dx + B dy  ∂power/∂m_y = B dx + C dy
 ```
 
-The last line: `∂dx/∂mₓ = −1`, so `∂power/∂mₓ = −½(2A dx)(−1) − B dy (−1) = A dx + B dy`.
+The center mₓ appears inside dx. Moving the center right by 1 makes dx smaller by 1, so `∂dx/∂mₓ = −1`. With the chain rule:
+
+```text
+∂power/∂mₓ = (−½ · 2A dx − B dy) · (−1) = A dx + B dy
+```
+
+and the same for m_y:
+
+```
+∂power/∂mₓ = A dx + B dy  ∂power/∂m_y = B dx + C dy
+```
 
 If the 0.99 cap was active, α doesn't depend on o or G there, so those derivatives are 0.
 
@@ -996,16 +1355,62 @@ Every one of these is per pixel. A splat's total gradient sums them over all the
 
 ### Gradients with respect to a matrix
 
-For the 3D case, the chain goes through matrix products. The derivative of L with respect to a matrix X, written `∂L/∂X`, is a matrix of the same shape with `∂L/∂X[r][c]` in each entry. Three rules cover everything:
+For the 3D case, the chain goes through matrix products. The derivative of L with respect to a matrix X, written `∂L/∂X`, is a matrix of the same shape with `∂L/∂X[r][c]` in each entry. Three rules cover everything.
 
-1. **Product with a fixed matrix.** If `Y = A X`, then `∂L/∂X = Aᵀ · ∂L/∂Y`. If `Y = X B`, then `∂L/∂X = ∂L/∂Y · Bᵀ`. For 1×1 matrices this is the ordinary chain rule. For a 2×2 check: `Y[0][0] = A[0][0] X[0][0] + A[0][1] X[1][0]` and `Y[1][0] = A[1][0] X[0][0] + A[1][1] X[1][0]`, so `∂L/∂X[0][0] = A[0][0] ∂L/∂Y[0][0] + A[1][0] ∂L/∂Y[1][0]`, which is entry `[0][0]` of `Aᵀ · ∂L/∂Y`.
-2. **Sandwich products.** With `G = ∂L/∂Y` symmetric and `Σ` symmetric:
-   - `Y = T Σ Tᵀ` gives `∂L/∂T = 2 G T Σ` and `∂L/∂Σ = Tᵀ G T`.
-   - `Y = M Mᵀ` gives `∂L/∂M = 2 G M`.
-   The 2 appears because T (or M) appears twice in the product.
-3. **Inverse.** If `K = Σ⁻¹`, then `∂L/∂Σ = −K · (∂L/∂K) · K`. The 1×1 version is `d(1/s)/ds = −1/s²`.
+They all start from the same fact. Nudge the entries of Y by small amounts `dY`, and L changes by each entry's derivative times its nudge, added up over all entries:
 
-One detail: the conic's B appears in two entries of the matrix `[[A, B], [B, C]]`. If you have `∂L/∂B` for the single number B, the matrix gradient's two off-diagonal entries are each `∂L/∂B / 2`.
+```text
+dL = sum over all entries of  ∂L/∂Y[r][c] · dY[r][c]
+```
+
+**Rule 1: product with a fixed matrix.** Take `Y = A X` with A fixed. Where does `X[0][0]` appear? In the 2×2 case, in two entries of Y:
+
+```text
+Y[0][0] = A[0][0] X[0][0] + A[0][1] X[1][0]
+Y[1][0] = A[1][0] X[0][0] + A[1][1] X[1][0]
+```
+
+Add the two paths:
+
+```text
+∂L/∂X[0][0] = A[0][0] · ∂L/∂Y[0][0] + A[1][0] · ∂L/∂Y[1][0]
+```
+
+That's the first column of A dotted with the first column of `∂L/∂Y`. Columns of A are rows of `Aᵀ`, so it's entry `[0][0]` of `Aᵀ · ∂L/∂Y`. Every other entry works the same way. For `Y = X B` the same steps give B's transpose on the right:
+
+```
+Y = A X   gives   ∂L/∂X = Aᵀ · ∂L/∂Y
+Y = X B   gives   ∂L/∂X = ∂L/∂Y · Bᵀ
+```
+
+**Rule 2: sandwich products.** Take `Y = T Σ Tᵀ`, with Σ symmetric and `G = ∂L/∂Y` symmetric.
+
+For Σ, use rule 1 twice. `Y = T · (Σ Tᵀ)` gives `Tᵀ G` for the part in brackets, and then `Σ · Tᵀ` gives `(Tᵀ G) · T`.
+
+For T, it appears twice, so add two paths. Treat the second T as fixed: `Y = T · (Σ Tᵀ)`, and rule 1 gives `G · (Σ Tᵀ)ᵀ = G T Σ`. Nudging the other T changes Y by the transpose of that first change. G is symmetric, so it gives the same weight to mirrored entries, and the second path contributes the same amount again:
+
+```
+Y = T Σ Tᵀ   gives   ∂L/∂T = 2 G T Σ   and   ∂L/∂Σ = Tᵀ G T
+Y = M Mᵀ     gives   ∂L/∂M = 2 G M                (the same, with Σ = I)
+```
+
+**Rule 3: inverse.** Take `K = Σ⁻¹`, so `K Σ = I`. Nudge Σ by dΣ and K changes by dK, but the product must stay `I`, so its change is 0:
+
+```text
+dK · Σ + K · dΣ = 0
+dK · Σ = −K · dΣ
+dK     = −K · dΣ · K          multiply by K = Σ⁻¹ on the right
+```
+
+So dK is dΣ with fixed matrices on both sides. Rule 1 for each side puts their transposes around `∂L/∂K`, and K is symmetric, so `Kᵀ = K`:
+
+```
+K = Σ⁻¹   gives   ∂L/∂Σ = −K · (∂L/∂K) · K
+```
+
+The 1×1 version is `d(1/s)/ds = −1/s²`.
+
+**One detail about B.** The conic's B appears in two entries of the matrix `[[A, B], [B, C]]`. Nudge B by dB and both entries change by dB, so the sum above counts their derivatives twice. To add up to `∂L/∂B · dB`, the two off-diagonal entries of the matrix gradient are each `∂L/∂B / 2`.
 
 ### The full 3D chain
 
@@ -1015,15 +1420,22 @@ Writing `T = J W`:
 conic ──(rule 3)──► Σ_2D ──(rule 2)──► T and Σ
 T ──(rule 1, W fixed)──► J ──(partial derivatives of J's entries)──► camera position
 Σ = M Mᵀ ──(rule 2)──► M = R S ──► scales s and rotation R ──► quaternion
-camera position ──(also via the splat center u, v)──► world position: ∂L/∂p_world = Rᵀ ∂L/∂p_cam
+camera position ──(also via the splat center u, v)──► world position: ∂L/∂point_in_world = Rᵀ ∂L/∂point_from_camera
 ```
+
+The last step is rule 1: `point_from_camera = R · point_in_world + t` is a product with the fixed matrix R, and adding t changes no derivatives.
 
 The pieces outside the three rules:
 
 - J's entries depend on the camera-space position `(x, y, z)`: `J₀₀ = f_x/z`, `J₀₂ = −f_x x/z²`, `J₁₁ = f_y/z`, `J₁₂ = −f_y y/z²`. Partial derivatives: `∂J₀₂/∂x = −f_x/z²`, `∂J₀₂/∂z = 2 f_x x/z³`, `∂J₀₀/∂z = −f_x/z²`, and the same pattern for the y entries.
 - `M[i][j] = R[i][j] · s_j`, so `∂L/∂s_j = Σᵢ ∂L/∂M[i][j] · R[i][j]` and `∂L/∂R[i][j] = ∂L/∂M[i][j] · s_j`.
 - Each R entry is a simple polynomial in `w, x, y, z`. For example `R₀₀ = 1 − 2(y² + z²)`, so `∂R₀₀/∂y = −4y`.
-- Normalization `q̂ = q / |q|`: `∂L/∂q = (g − q̂ (q̂ · g)) / |q|`, where g is the gradient with respect to q̂. It removes the part of g that would only change q's length, since length doesn't affect the rotation.
+- Normalization `q̂ = q / |q|`. Nudge q by dq. The part of dq along q̂, which is `q̂ (q̂ · dq)`, only changes q's length, and normalizing removes that. The rest turns q, and dividing by `|q|` shrinks it: `dq̂ = (dq − q̂ (q̂ · dq)) / |q|`. With g the gradient with respect to q̂, L changes by `g · dq̂ = (g · dq − (g · q̂)(q̂ · dq)) / |q|`. Collect what multiplies dq:
+
+```
+∂L/∂q = (g − q̂ (q̂ · g)) / |q|
+```
+
 
 ### Exercises
 
@@ -1191,7 +1603,7 @@ mkdir -p scene/sparse_txt
 colmap model_converter --input_path scene/sparse/0 --output_path scene/sparse_txt --output_type TXT
 ```
 
-Each image's line in `images.txt` is `IMAGE_ID QW QX QY QZ TX TY TZ CAMERA_ID NAME`: a world-to-camera rotation as a quaternion and the translation t. That is exactly the `p_cam = R p_world + t` of episode 6, in the same axis convention.
+Each image's line in `images.txt` is `IMAGE_ID QW QX QY QZ TX TY TZ CAMERA_ID NAME`: a world-to-camera rotation as a quaternion and the translation t. That is exactly the `point_from_camera = R point_in_world + t` of episode 6, in the same axis convention.
 
 If you'd rather skip capturing, the original paper's input data (`tandt_db.zip`, 650 MB) contains COLMAP folders for four scenes: [download](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/datasets/input/tandt_db.zip).
 
@@ -1634,7 +2046,7 @@ test('covariance from scale and rotation', () => {
 <summary>Answers</summary>
 
 1. The blob's long axis (scale 2, variance 4) starts along x. Rotating 90° around z turns x into y, so the variance of 4 moves to y and the variance of 1 moves to x.
-2. To test that `quatToMat3` normalizes. Without normalizing, the matrix would be a rotation times `|q|²`, and `R Rᵀ` would not be the identity.
+2. To test that `quatToMat3` normalizes. The matrix formula from episode 5 assumes length 1. Without normalizing, the columns would not all have length 1, and `R Rᵀ` would not be the identity.
 
 </details>
 
@@ -2850,11 +3262,11 @@ export function densify(
 
 For each Gaussian, `projectGaussian` does episodes 6, 8 and 10 in order:
 
-1. Center to camera coordinates: `p_cam = R · mean + t`. Skip it if `z < 0.2`.
+1. Center to camera coordinates: `point_from_camera = R · mean + t`. Skip it if `z < 0.2`.
 2. Skip it if the center is far outside the view: `|x/z| > 1.3 · width / (2 f_x)` (and the same for y). The original code keeps these and clamps x/z instead, so large splats just off-screen still show at the edges. Skipping is simpler, and the difference is only visible at the image border.
 3. `Σ = covariance3(exp(log scale), quaternion)`.
 4. `J` as a 3×3 matrix with a zero third row, `T = J · R`, `Σ_2D = T Σ Tᵀ`. Keep `a = Σ_2D[0][0] + 0.3`, `b = Σ_2D[0][1]`, `c = Σ_2D[1][1] + 0.3`.
-5. `det = ac − b²`. Skip it if `det ≤ 0`. Conic: `[c/det, −b/det, a/det]`.
+5. `det = ac − b²`. Skip it if `det ≤ 0`. The conic is the inverse of Σ_2D, so by episode 4's 2×2 inverse it's `[c/det, −b/det, a/det]`.
 6. Radius: `ceil(3 · √λ_max)` with `λ_max = mid + √max(0.1, mid² − det)`, as in the original code.
 7. Center on the image: pinhole projection.
 8. Color: spherical harmonics with `d = normalize(mean − camera center)`.
@@ -3216,7 +3628,7 @@ export function render(g: Gaussians, camera: Camera, background: Vec3): Render {
   ∂L/∂y = ∂L/∂v · f_y/z
   ∂L/∂z = −∂L/∂u · f_x x/z² − ∂L/∂v · f_y y/z²
   ```
-  then to world coordinates with `∂L/∂p_world = Rᵀ · ∂L/∂p_cam` (episode 12, rule 1).
+  then to world coordinates with `∂L/∂point_in_world = Rᵀ · ∂L/∂point_from_camera` (episode 12, rule 1).
 
 The position also changes the splat's shape (J depends on x, y, z), and this episode ignores that path. The gradient check shows the result: exact for color and opacity, wrong for position. Training still works, because the center path is the larger one. Episode 23 adds the shape path.
 
