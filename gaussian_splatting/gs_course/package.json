@@ -1,0 +1,16 @@
+{
+  "name": "gs-course-book",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "check": "tsc --noEmit && node build.ts && node check.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.28.2",
+    "marked": "18.4.5",
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}
