@@ -868,6 +868,88 @@ Graphics libraries often combine all of this into one 4×4 matrix using **homoge
 
 </details>
 
+### More exercises: measuring
+
+Exercises 5 to 19 are about keeping `eye`, `R`, `t`, `up` and `point_from_camera` apart. Use paper, and try each group before opening its answers. Say the result in words too, such as "5 left, 10 ahead".
+
+5. On a flat sheet of paper, a camera has `eye = (2, 1)`, `right = (0.6, −0.8)` and `forward = (0.8, 0.6)`. Measure the point `(7, 11)` with `R · (point_in_world − eye)`. Then compute `t`, and measure the point again with `R · point_in_world + t`.
+6. Same camera, the other way around. Which world point measures `(0, 5)`? Which one measures `(3, −1)`, and can the camera see it?
+7. A camera file gives `t = (2, 1, 6)` and an `R` with rows `(0, 0, −1)`, `(0, −1, 0)`, `(−1, 0, 0)`. Which world direction does the camera face? Where is the eye? And where does the world's origin `(0, 0, 0)` measure? The last one needs no calculation.
+
+<details>
+<summary>Answers 5 to 7</summary>
+
+5. `point_in_world − eye = (5, 10)`. Right: `0.6·5 − 0.8·10 = −5`. Forward: `0.8·5 + 0.6·10 = 10`. So `(−5, 10)`: 5 left, 10 ahead. `R · eye = (0.6·2 − 0.8·1, 0.8·2 + 0.6·1) = (0.4, 2.2)`, so `t = (−0.4, −2.2)`. Again: `R · (7, 11) = (−4.6, 12.2)`, and adding `t` gives `(−5, 10)`.
+6. Start at the eye and walk along the camera's own axes. `(0, 5)` is `eye + 5 · forward = (2, 1) + (4, 3) = (6, 4)`. `(3, −1)` is `eye + 3 · right − 1 · forward = (2, 1) + (1.8, −2.4) − (0.8, 0.6) = (3, −2)`. The camera can't see that one: −1 ahead means it's behind the camera.
+7. Forward is the third row, `(−1, 0, 0)`, so it faces along −x. `eye = −Rᵀ · t`, and the columns of `Rᵀ` are the rows of `R`: `eye = −(2·(0, 0, −1) + 1·(0, −1, 0) + 6·(−1, 0, 0)) = (6, 1, 2)`. The origin measures `R · (0, 0, 0) + t = t = (2, 1, 6)`. That is what `t` means: where the world's origin is, measured from the camera.
+
+</details>
+
+### More exercises: aiming
+
+Use `up = (0, 1, 0)` unless the exercise says otherwise.
+
+8. A camera at `(1, 2, 2)` is aimed at `(3, 5, 8)`. Where does the target measure? Don't compute `R`.
+9. A camera at `(−4, 1, 3)` is aimed at `(0, 1, 0)`. Compute forward, right, down and `t`. Measure the target to check yourself, then measure the point `(3, 3, 4)`.
+10. A camera at `(0, 4, 3)` looks down at the origin. Compute forward, right and down. What is the length of `forward × up` before you normalize it? What is the camera's own up, and how is it different from `up`?
+11. Take the camera from exercise 10, but use the world's down, `(0, −1, 0)`, as the second row of `R`. Where does the target measure now? What went wrong?
+12. Take the camera from exercise 9. Move the eye to `(−4, 1, 8)` without aiming again. Which of these change: `eye`, `R`, `t`, where the target measures? Compute the ones that do. Then aim again. Where does the target measure now?
+13. A camera at `(0, 6, 0)` looks at the origin. Show what goes wrong with `up = (0, 1, 0)`. Then use `up = (0, 0, 1)` and compute the three axes. Which world direction is at the top of the picture?
+
+<details>
+<summary>Answers 8 to 13</summary>
+
+8. `(0, 0, 7)`. An aimed camera always measures its target at `(0, 0, distance)`, and `target − eye = (2, 3, 6)` has length `√(4 + 9 + 36) = 7`.
+9. `target − eye = (4, 0, −3)`, length 5, so forward `= (0.8, 0, −0.6)`. `forward × up = (0.6, 0, 0.8)`, already length 1, so that is right. Down `= forward × right = (0, −1, 0)`. `R · eye = (0, −1, −5)`, so `t = (0, 1, 5)`. The target: `R · (0, 1, 0) + t = (0, −1, 0) + (0, 1, 5) = (0, 0, 5)`. The point: `(3, 3, 4) − eye = (7, 2, 1)`, which gives `(4.2 + 0.8, −2, 5.6 − 0.6) = (5, −2, 5)`: 5 right, 2 up, 5 ahead.
+10. `target − eye = (0, −4, −3)`, so forward `= (0, −0.8, −0.6)`. `forward × up = (0.6, 0, 0)`, length 0.6, so right `= (1, 0, 0)`. Down `= forward × right = (0, −0.6, 0.8)`. The camera's own up is `−down = (0, 0.6, −0.8)`: it tilts with the camera, while `up` stays `(0, 1, 0)`.
+11. x and z stay 0 and 5, but y `= (0, −1, 0) · (0, −4, −3) = 4`. The target measures `(0, 4, 5)`, not `(0, 0, 5)`. The world's down isn't perpendicular to forward when the camera is tilted, so y doesn't come out as zero. That's why down is computed from forward and right.
+12. Everything except `R` changes. `R · eye = (−2.4 + 6.4, −1, −3.2 − 4.8) = (4, −1, −8)`, so `t = (−4, 1, 8)`. `target − eye = (4, 0, −8)` measures `(2.4 − 6.4, 0, 3.2 + 4.8) = (−4, 0, 8)`: 4 left, 8 ahead. After aiming again, `R` is overwritten and the target measures `(0, 0, √80) ≈ (0, 0, 8.94)`.
+13. Forward `= (0, −1, 0)`, and `forward × (0, 1, 0) = (0, 0, 0)`: there is nothing to normalize. With `up = (0, 0, 1)`: right `= (−1, 0, 0)` and down `= forward × right = (0, 0, −1)`. The top of the picture is `−down = (0, 0, 1)`, the `up` you chose.
+
+</details>
+
+### More exercises: true or false, and find the bug
+
+14. True or false? Give a reason for each.
+    - a. `point_from_camera` only means something after look-at has run.
+    - b. Two cameras with the same `R` always measure a point at the same place.
+    - c. After aiming, every point in front of the camera has x = 0 and y = 0.
+    - d. `up` is one of the rows of `R`.
+    - e. If you move the eye and keep `R`, then `t` changes.
+    - f. 200 photos of one scene give 200 pairs of `R` and `t`, and 200 sets of 3D points.
+15. Someone writes `right = normalize(cross(up, forward))` and leaves the rest of look-at as it was. Does the target still land in the center? What does the picture look like?
+16. Someone writes `t = −eye`, forgetting `R`. With the camera from exercise 9, where does the target measure? For which `R` would this bug go unnoticed?
+
+<details>
+<summary>Answers 14 to 16</summary>
+
+14. Reasons:
+    - a. False. It's a measurement, and it works for any `R`.
+    - b. False. They face the same way, but the eyes can be in different places, and `point_in_world − eye` depends on the eye.
+    - c. False. Only points straight ahead do, on the line through the eye and the target.
+    - d. False. `up` is an input that helps find right. The rows are right, down and forward.
+    - e. True. `t = −R · eye`, so a new eye gives a new `t`.
+    - f. False. There are 200 pairs of `R` and `t`, but one set of points, shared by all the photos.
+15. Swapping the two sides of a cross product flips the result, so right becomes left. Down `= forward × right` then flips as well and becomes up. The target still lands in the center, because both are still perpendicular to forward. The picture is turned by 180°: upside down, with left and right swapped too. So a centered target doesn't prove that the camera is correct.
+16. `R · (0, 1, 0) + (4, −1, −3) = (0, −1, 0) + (4, −1, −3) = (4, −2, −3)`, which is behind the camera. It should be `(0, 0, 5)`. With `R` equal to the identity matrix, `−R · eye` is `−eye`, so the bug doesn't show. Test a camera with a rotated one.
+
+</details>
+
+### More exercises: all the way to a pixel
+
+17. The image plane is at `f = 2` and reaches from −1.5 to 1.5. A point has y = 3 and z = 6. Find h. Then find it again with f doubled, and with z doubled instead. In which of the three cases is the point inside the picture?
+18. The camera from exercise 9 makes a 640×480 image with `f_x = f_y = 100`. At which pixel does the target land? And the point `(3, 3, 4)`?
+19. Close the book. Starting from only `R · (target − eye) = (0, 0, distance)`, write down look-at on paper, with a reason for every line. Then write it as a TypeScript function that returns `R` and `t`, and run it on the camera from exercise 10.
+
+<details>
+<summary>Answers 17 to 19</summary>
+
+17. `h = f · y / z = 2 · 3 / 6 = 1`: inside. With f = 4, `h = 2`: outside, because zooming in pushed it past the edge. With z = 12, `h = 0.5`: inside, and closer to the center.
+18. The center of the image is `(320, 240)`, and the target measures `(0, 0, 5)`, so it lands exactly there. The point measures `(5, −2, 5)`: `u = 100 · 5 / 5 + 320 = 420` and `v = 100 · (−2) / 5 + 240 = 200`. That is right of the center and above it.
+19. The reasons to have on paper: z must be the full distance, so forward is `target − eye`, normalized. x and y must be zero, so right and down are perpendicular to forward. Many directions are, so `up` picks the level one: right `= normalize(forward × up)`. Down `= forward × right` is perpendicular to both. `t = −R · eye`, from multiplying out `R · (point_in_world − eye)`. For exercise 10, `R` has the rows `(1, 0, 0)`, `(0, −0.6, 0.8)`, `(0, −0.8, −0.6)`, and `t = (0, 0, 5)`.
+
+</details>
+
 ---
 
 ## Episode 7: The Gaussian function
